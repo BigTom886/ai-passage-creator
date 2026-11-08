@@ -1,0 +1,7 @@
+{
+  "name": "ai-passage-creator",
+  "private": true,
+  "dependencies": {
+    "ant-design-vue": "^4.2.6"
+  }
+}
