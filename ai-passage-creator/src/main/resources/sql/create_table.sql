@@ -1,7 +1,7 @@
 
 -- 创建库
-create database if not exists ai_passage_creator;
-use ai_passage_creator;
+create database if not exists `ai-passage-creator`;
+use `ai-passage-creator`;
 
 -- 用户表
 create table if not exists user
@@ -21,8 +21,8 @@ create table if not exists user
     INDEX idx_userName (userName)
 ) comment '用户' collate = utf8mb4_unicode_ci;
 
--- 初始化测试数据（密码是 12345678，MD5 加密 + 盐值 yupi）
+-- 初始化测试数据（密码是 12345678，MD5 加密 + 盐值 wc，与 UserServiceImpl.getEncryptPassword 保持一致）
 INSERT INTO user (id, userAccount, userPassword, userName, userAvatar, userProfile, userRole) VALUES
-(1, 'admin', '10670d38ec32fa8102be6a37f8cb52bf', '管理员', 'https://www.codefather.cn/logo.png', '系统管理员', 'admin'),
-(2, 'user', '10670d38ec32fa8102be6a37f8cb52bf', '普通用户', 'https://www.codefather.cn/logo.png', '我是一个普通用户', 'user'),
-(3, 'test', '10670d38ec32fa8102be6a37f8cb52bf', '测试账号', 'https://www.codefather.cn/logo.png', '这是一个测试账号', 'user');
+(1, 'admin', '6ba8afe53254342a4b7cf07d5d341c0f', '管理员', 'https://www.codefather.cn/logo.png', '系统管理员', 'admin'),
+(2, 'user', '6ba8afe53254342a4b7cf07d5d341c0f', '普通用户', 'https://www.codefather.cn/logo.png', '我是一个普通用户', 'user'),
+(3, 'test', '6ba8afe53254342a4b7cf07d5d341c0f', '测试账号', 'https://www.codefather.cn/logo.png', '这是一个测试账号', 'user');

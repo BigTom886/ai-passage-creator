@@ -2,13 +2,12 @@
   import { reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { message } from 'ant-design-vue'
-  import { register } from '@/service/user'
+  import { userRegister } from '@/service/user'
 
   const router = useRouter()
 
   const form = reactive({
     userAccount: '',
-    userName: '',
     userPassword: '',
     confirmPassword: '',
   })
@@ -16,8 +15,18 @@
   const loading = ref(false)
 
   async function handleSubmit() {
-    if (!form.userAccount || !form.userPassword) {
+    const account = form.userAccount.trim()
+    if (!account || !form.userPassword) {
       message.warning('请输入账号和密码')
+      return
+    }
+    // 与后端 UserServiceImpl.userRegister 的校验规则保持一致
+    if (account.length < 4) {
+      message.warning('账号长度不能少于 4 位')
+      return
+    }
+    if (form.userPassword.length < 8) {
+      message.warning('密码长度不能少于 8 位')
       return
     }
     if (form.userPassword !== form.confirmPassword) {
@@ -26,10 +35,16 @@
     }
     loading.value = true
     try {
-      await register({
-        userAccount: form.userAccount,
+      const res = await userRegister({
+        userAccount: account,
         userPassword: form.userPassword,
+        checkPassword: form.confirmPassword,
       })
+      const body = res.data
+      if (body.code !== 0) {
+        message.error(body.message || '注册失败，请稍后重试')
+        return
+      }
       message.success('注册成功，请登录')
       router.push('/user/login')
     } catch (error) {
@@ -54,9 +69,6 @@
             size="large"
             autocomplete="username"
           />
-        </a-form-item>
-        <a-form-item label="昵称">
-          <a-input v-model:value="form.userName" placeholder="请输入昵称" size="large" />
         </a-form-item>
         <a-form-item label="密码">
           <a-input-password

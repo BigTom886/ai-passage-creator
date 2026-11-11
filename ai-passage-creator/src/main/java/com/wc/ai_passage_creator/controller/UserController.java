@@ -1,35 +1,42 @@
 package com.wc.ai_passage_creator.controller;
 
-import java.sql.ResultSet;
+import java.util.List;
 
-import org.springframework.context.annotation.Bean;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mybatisflex.core.paginate.Page;
 import com.wc.ai_passage_creator.aop.AuthCheck;
 import com.wc.ai_passage_creator.common.BaseResponse;
 import com.wc.ai_passage_creator.common.DeleteRequest;
+import com.wc.ai_passage_creator.common.PageRequest;
 import com.wc.ai_passage_creator.common.ResultUtils;
 import com.wc.ai_passage_creator.constant.UserConstant;
 import com.wc.ai_passage_creator.dto.UserCreateRequest;
 import com.wc.ai_passage_creator.dto.UserLoginRequest;
+import com.wc.ai_passage_creator.dto.UserQueryRequest;
 import com.wc.ai_passage_creator.dto.UserRegisterRequest;
+import com.wc.ai_passage_creator.dto.UserUpdateRequest;
 import com.wc.ai_passage_creator.entity.User;
 import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.exception.ThrowUtils;
 import com.wc.ai_passage_creator.service.impl.UserService;
 import com.wc.ai_passage_creator.vo.LoginUserVO;
+import com.wc.ai_passage_creator.vo.UserVO;
 
 import cn.hutool.core.bean.BeanUtil;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController 
 @RequestMapping ("/user")
+@Slf4j 
 public class UserController {
 
     @Resource 
@@ -38,6 +45,7 @@ public class UserController {
     /**
      * 用户注册
      */
+    @Operation(summary = "用户注册", description = "用户注册，成功后返回新用户 id")
     @PostMapping ("/register")
     public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) 
     {
@@ -53,6 +61,7 @@ public class UserController {
     /**
      * 用户登录
      */
+    @Operation(summary = "用户登录", description = "账号密码登录，成功后返回脱敏的登录用户信息")
     @PostMapping ("/login")
     public BaseResponse<LoginUserVO> userLogin(@RequestBody UserLoginRequest userLoginRequest,HttpServletRequest request)
     {
@@ -64,8 +73,9 @@ public class UserController {
     }
 
     /**
-     * 获取当前登录用户
+     * 获取当前登录的用户信息（已脱敏）
      */
+    @Operation(summary = "获取当前登录用户", description = "获取当前登录的用户信息（已脱敏），未登录返回 40100")
     @GetMapping ("get/login")
     public BaseResponse<LoginUserVO> getLoginUser(HttpServletRequest request)
     {
@@ -76,6 +86,7 @@ public class UserController {
     /**
      * 用户注销
      */
+    @Operation(summary = "用户注销", description = "退出登录，清除服务端会话")
     @PostMapping ("logout")
     public BaseResponse<Boolean> userLogout(HttpServletRequest request)
     {
@@ -87,6 +98,7 @@ public class UserController {
     /**
      * 创建用户(管理员可操作)
      */
+    @Operation(summary = "创建用户", description = "管理员创建用户，默认密码 12345678，返回新用户 id")
     @PostMapping ("create")
     @AuthCheck(mustRole=UserConstant.ADMIN_ROLE)
     public BaseResponse<Long> createUser(@RequestBody UserCreateRequest userCreateRequest)
@@ -106,6 +118,7 @@ public class UserController {
     /**
      * 删除用户(管理员可操作)
      */
+    @Operation(summary = "删除用户", description = "管理员按 id 删除用户（逻辑删除）")
     @PostMapping("delete")
     @AuthCheck(mustRole=UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> deleteUser(@RequestBody DeleteRequest userDeleteRequest)
@@ -116,6 +129,45 @@ public class UserController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         boolean result=userService.removeById(userDeleteRequest.getId());
+        log.info("delete user id:{} result:{}",userDeleteRequest.getId(),result);
         return ResultUtils.success(result);
     }
+    
+    /**
+     * 分页获取用户封装的列表（仅管理员可操作）
+    */
+    @Operation(summary = "分页查询用户列表", description = "管理员分页查询用户列表，支持按账号、昵称、简介模糊搜索，按角色精确匹配")
+    @PostMapping ("/list/page/vo")
+    @AuthCheck (mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Page<UserVO>> listUserVOByPage(@RequestBody UserQueryRequest userQueryRequest)
+    {
+        ThrowUtils.throwIf(userQueryRequest==null, ErrorCode.PARAMS_ERROR);
+        long pageNum=userQueryRequest.getPageNum();
+        long pageSize=userQueryRequest.getPageSize();
+        Page<User> userPage=userService.page(Page.of(pageNum,pageSize),userService.getQueryWrapper(userQueryRequest));
+
+        //数据脱敏
+        Page<UserVO> userVOPage=new Page<>(pageNum,pageSize,userPage.getTotalRow());
+        List<UserVO> userVOList=userService.getUserVOList(userPage.getRecords());
+        userVOPage.setRecords(userVOList); // 设置脱敏后的用户列表
+        return ResultUtils.success(userVOPage);
+
+    }
+
+    /**
+     * 更新用户（仅管理员可操作）
+     */
+    @PostMapping("/update")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest) {
+        if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User user = new User();
+        BeanUtil.copyProperties(userUpdateRequest, user);
+        boolean result = userService.updateById(user);
+        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        return ResultUtils.success(true);
+    }
+
 }

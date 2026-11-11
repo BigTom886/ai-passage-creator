@@ -8,12 +8,17 @@
   const router = useRouter()
   const userStore = useUserStore()
 
-  /** 导航菜单 */
-  const menuItems = [
-    { key: '/', label: '主页' },
-    { key: '/passage', label: 'AI 创作' },
-    { key: '/admin/userManage', label: '用户管理' },
-  ]
+  /** 导航菜单：用户管理仅管理员可见 */
+  const menuItems = computed(() => {
+    const items = [
+      { key: '/', label: '主页' },
+      { key: '/passage', label: 'AI 创作' },
+    ]
+    if (userStore.isAdmin) {
+      items.push({ key: '/admin/userManage', label: '用户管理' })
+    }
+    return items
+  })
 
   /** 高亮当前所在菜单 */
   const selectedKeys = computed(() => [route.path])

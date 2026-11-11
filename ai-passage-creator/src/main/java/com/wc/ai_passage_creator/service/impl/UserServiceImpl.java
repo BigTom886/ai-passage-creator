@@ -1,6 +1,9 @@
 package com.wc.ai_passage_creator.service.impl;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
@@ -10,12 +13,16 @@ import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.wc.ai_passage_creator.constant.UserConstant;
 import com.wc.ai_passage_creator.constant.UserRoleEnum;
+import com.wc.ai_passage_creator.dto.UserQueryRequest;
 import com.wc.ai_passage_creator.entity.User;
 import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
+import com.wc.ai_passage_creator.exception.ThrowUtils;
 import com.wc.ai_passage_creator.mapper.UserMapper;
 import com.wc.ai_passage_creator.vo.LoginUserVO;
+import com.wc.ai_passage_creator.vo.UserVO;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -23,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @Service 
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService{
 
+    
     @Override
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
         
@@ -100,8 +108,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
 
-
-
     @Override
     public User getLoginUser(HttpServletRequest request)
     {
@@ -133,6 +139,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    // 用户登出
     public boolean userLogout(HttpServletRequest request)
     {
         
@@ -158,6 +165,48 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         // LoginUserVO 中没有 userPassword 字段，BeanUtils 只拷贝同名属性，密码不会被带出去
         BeanUtils.copyProperties(user,loginUserVO);
         return loginUserVO;
+    }
+
+    @Override
+    public QueryWrapper getQueryWrapper(UserQueryRequest userQueryRequest)
+    {
+        ThrowUtils.throwIf(userQueryRequest==null, ErrorCode.PARAMS_ERROR,"参数为空");
+        Long id=userQueryRequest.getId();
+        String userAccount=userQueryRequest.getUserAccount();
+        String userName=userQueryRequest.getUserName();
+        String userProfile=userQueryRequest.getUserProfile();
+        String userRole=userQueryRequest.getUserRole();
+        String sortField=userQueryRequest.getSortField();
+        String sortOrder=userQueryRequest.getSortOrder();
+        return QueryWrapper.create()
+                .eq("id",id)
+                .like("userAccount",userAccount)
+                .like("userName",userName)
+                .like("userProfile",userProfile)
+                .eq("userRole",userRole)
+                .orderBy(sortField,"ascend".equals(sortOrder));
+    }
+
+    @Override
+    public List<UserVO> getUserVOList(List<User> userList)
+    {
+        if(CollUtil.isEmpty(userList))
+        {
+            return new ArrayList<>();
+        }
+        return userList.stream().map(this::getUserVO).collect(Collectors.toList());
+    }
+
+    @Override
+    public UserVO getUserVO(User user)
+    {
+        if(user==null)
+        {
+            return null;
+        }
+        UserVO userVO=new UserVO();
+        BeanUtils.copyProperties(user,userVO);
+        return userVO;
     }
     
 }

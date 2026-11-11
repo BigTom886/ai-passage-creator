@@ -5,7 +5,7 @@ import type {
   PassageQueryParams,
   PassageSaveParams,
 } from '@/types/passage'
-import type { Page } from '@/types/user'
+import type { Page } from '@/types/common'
 
 /**
  * AI 段落接口

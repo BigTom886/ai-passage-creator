@@ -45,7 +45,9 @@ public class AuthInterceptor
         //2.获取当前登录用户
         User loginUser=userService.getLoginUser(request);
         UserRoleEnum userRoleEnum=UserRoleEnum.getEnumByValue(loginUser.getUserRole());
-        if(UserRoleEnum.ADMIN.equals(mustRole) && !UserRoleEnum.ADMIN.equals(userRoleEnum))
+        //3.校验角色：注解要求的角色必须与当前用户角色一致
+        // 注意：这里比较的必须是枚举值，不能拿枚举去 equals(String)，否则永远为 false，鉴权会全部失效
+        if(!mustRoleEnum.equals(userRoleEnum))
         {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
         }

@@ -1,8 +1,16 @@
 package com.wc.ai_passage_creator.service.impl;
 
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+
+import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
+import com.wc.ai_passage_creator.common.PageRequest;
+import com.wc.ai_passage_creator.dto.UserQueryRequest;
 import com.wc.ai_passage_creator.entity.User;
 import com.wc.ai_passage_creator.vo.LoginUserVO;
+import com.wc.ai_passage_creator.vo.UserVO;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -50,9 +58,32 @@ public interface UserService extends IService<User> {
     public boolean  userLogout(HttpServletRequest request);
 
     /**
-     *  获取脱敏后的用户信息
+     *  获取登录的脱敏后的用户信息
      * @param user  用户信息
-     * @return  脱敏后的用户信息
+     * @return  
      */
     public LoginUserVO getLoginUserVO(User user);
+
+
+    /**
+     * 获取查询条件
+     * @param userQueryRequest 
+     * @return 查询条件
+     */
+    public QueryWrapper getQueryWrapper(UserQueryRequest userQueryRequest);
+
+    /**
+     * 获取脱敏后的用户信息列表
+     * @param userList
+     * @return
+     */
+    public List<UserVO> getUserVOList(List<User> userList);
+
+    /**
+     * 获取脱敏后的用户信息
+     * @param user
+     * @return
+     */
+    UserVO getUserVO(User user);
+
 }
