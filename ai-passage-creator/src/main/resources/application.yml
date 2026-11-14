@@ -1,6 +1,10 @@
 spring:
   application:
     name: ai-passage-creator
+  mvc:
+    async:
+      # SSE 异步请求超时，与 SseEmitter 的 30 分钟保持一致
+      request-timeout: 30m
   # 本地密钥文件，存在才加载（该文件已被 .gitignore 忽略）
   config:
     import: optional:classpath:application-local.yml
@@ -63,6 +67,19 @@ langchain4j:
       log-requests: true
       log-responses: true
       reasoning-effort: none    # 或 minimal
+
+    # 流式模型：正文逐 token 输出。注意它不会继承上面 chat-model 的配置，
+    # api-key / base-url / model-name 需要在 application-local.yml 里再覆盖一份。
+    streaming-chat-model:
+      api-key: ${DEEPSEEK_API_KEY:}
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}
+      model-name: ${DEEPSEEK_MODEL:deepseek-chat}
+      temperature: 0.8
+      timeout: 10m              # 正文较长，流式连接需要足够长的读超时
+      custom-headers:
+        x-opencode-session: ai-passage-creator
+      log-requests: true
+      log-responses: true
 
 
 # ===== 图库：Pexels（智能体5 使用，Step 5 才真正用到）=====

@@ -12,7 +12,6 @@ import com.mybatisflex.core.paginate.Page;
 import com.wc.ai_passage_creator.aop.AuthCheck;
 import com.wc.ai_passage_creator.common.BaseResponse;
 import com.wc.ai_passage_creator.common.DeleteRequest;
-import com.wc.ai_passage_creator.common.PageRequest;
 import com.wc.ai_passage_creator.common.ResultUtils;
 import com.wc.ai_passage_creator.constant.UserConstant;
 import com.wc.ai_passage_creator.exception.BusinessException;

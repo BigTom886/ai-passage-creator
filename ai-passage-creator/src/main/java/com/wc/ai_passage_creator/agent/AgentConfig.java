@@ -4,6 +4,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
 import dev.langchain4j.service.AiServices;
 
 @Configuration
@@ -37,6 +38,14 @@ public class AgentConfig {
     return AiServices.builder(ContentAgent.class)
             .chatModel(chatModel)
             .build();
+    }
+
+    //  正文流式智能体AI（与 ContentAgent 共用提示词，逐 token 返回）
+    @Bean
+    public ContentStreamAgent contentStreamAgent(OpenAiStreamingChatModel streamingChatModel) {
+        return AiServices.builder(ContentStreamAgent.class)
+                .streamingChatModel(streamingChatModel)
+                .build();
     }
 
     //图片需求分析
