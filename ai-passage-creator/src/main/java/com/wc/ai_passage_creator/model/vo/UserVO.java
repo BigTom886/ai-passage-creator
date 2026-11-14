@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.vo;
+package com.wc.ai_passage_creator.model.vo;
 
 import lombok.Data;
 

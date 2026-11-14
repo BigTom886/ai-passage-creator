@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.dto;
+package com.wc.ai_passage_creator.model.dto;
 
 import java.io.Serializable;
 

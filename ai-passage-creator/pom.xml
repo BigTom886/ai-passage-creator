@@ -114,8 +114,28 @@
 		    <artifactId>spring-boot-starter-aop</artifactId>
 		</dependency>
 
+		<!-- langchain4j-open-ai -->
+		<dependency>
+      		<groupId>dev.langchain4j</groupId>
+      		<artifactId>langchain4j</artifactId>
+      		<version>1.23.0</version>
+  		</dependency>
 
+		<!-- The starter is on a separate beta version line: 1.23.0-beta33 pairs with
+		     the stable 1.23.0 modules, it is not a typo for 1.23.0 -->
+		<dependency>
+			<groupId>dev.langchain4j</groupId>
+			<artifactId>langchain4j-open-ai-spring-boot-starter</artifactId>
+			<version>1.23.0-beta33</version>
+		</dependency>
 
+		<!-- 腾讯云 COS 存储服务 -->
+		<dependency>
+     		<groupId>com.qcloud</groupId>
+     		<artifactId>cos_api</artifactId>
+     		<version>5.6.227</version>
+		</dependency>
+		
 
 
 	</dependencies>

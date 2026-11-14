@@ -3,7 +3,7 @@ package com.wc.ai_passage_creator.mapper;
 import org.apache.ibatis.annotations.Mapper;
 
 import com.mybatisflex.core.BaseMapper;
-import com.wc.ai_passage_creator.entity.User;
+import com.wc.ai_passage_creator.model.entity.User;
 
 /**
  * 用户 Mapper

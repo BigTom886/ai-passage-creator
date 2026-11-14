@@ -8,10 +8,10 @@ import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
-import com.wc.ai_passage_creator.constant.UserRoleEnum;
-import com.wc.ai_passage_creator.entity.User;
 import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
+import com.wc.ai_passage_creator.model.entity.User;
+import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
 import com.wc.ai_passage_creator.service.impl.UserService;
 
 import jakarta.annotation.Resource;

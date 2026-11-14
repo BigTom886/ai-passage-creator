@@ -2,15 +2,13 @@ package com.wc.ai_passage_creator.service.impl;
 
 import java.util.List;
 
-import org.springframework.data.domain.Page;
-
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
-import com.wc.ai_passage_creator.common.PageRequest;
-import com.wc.ai_passage_creator.dto.UserQueryRequest;
-import com.wc.ai_passage_creator.entity.User;
-import com.wc.ai_passage_creator.vo.LoginUserVO;
-import com.wc.ai_passage_creator.vo.UserVO;
+
+import com.wc.ai_passage_creator.model.dto.UserQueryRequest;
+import com.wc.ai_passage_creator.model.entity.User;
+import com.wc.ai_passage_creator.model.vo.LoginUserVO;
+import com.wc.ai_passage_creator.model.vo.UserVO;
 
 import jakarta.servlet.http.HttpServletRequest;
 

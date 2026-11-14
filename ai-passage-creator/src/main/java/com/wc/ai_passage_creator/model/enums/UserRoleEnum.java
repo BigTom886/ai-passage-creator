@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.constant;
+package com.wc.ai_passage_creator.model.enums;
 
 import cn.hutool.core.util.ObjUtil;
 import lombok.Getter;

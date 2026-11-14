@@ -1,24 +1,20 @@
-package com.wc.ai_passage_creator.dto;
-
-import lombok.Data;
+package com.wc.ai_passage_creator.model.dto;
 
 import java.io.Serializable;
 
-/**
- * 用户更新请求
- */
-@Data
-public class UserUpdateRequest implements Serializable {
+import lombok.Data;
 
-    /**
-     * id
-     */
-    private Long id;
-
+@Data 
+public class UserCreateRequest implements Serializable{
     /**
      * 用户昵称
      */
     private String userName;
+
+    /**
+     * 账号
+     */
+    private String userAccount;
 
     /**
      * 用户头像
@@ -26,12 +22,12 @@ public class UserUpdateRequest implements Serializable {
     private String userAvatar;
 
     /**
-     * 简介
+     * 用户简介
      */
     private String userProfile;
 
     /**
-     * 用户角色：user/admin
+     * 用户角色: user, admin
      */
     private String userRole;
 

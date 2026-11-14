@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.entity;
+package com.wc.ai_passage_creator.model.entity;
 
 import java.io.Serial;
 import java.io.Serializable;
