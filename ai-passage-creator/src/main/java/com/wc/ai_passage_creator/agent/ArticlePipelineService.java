@@ -1,6 +1,5 @@
 package com.wc.ai_passage_creator.agent;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,20 +12,18 @@ import org.springframework.core.task.TaskRejectedException;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
-import com.mybatisflex.core.query.QueryWrapper;
 import com.wc.ai_passage_creator.constant.ArticleConstant;
 import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.exception.ThrowUtils;
-import com.wc.ai_passage_creator.mapper.ArticleMapper;
 import com.wc.ai_passage_creator.model.dto.ArticleState;
 import com.wc.ai_passage_creator.model.dto.ArticleState.ImagePlan;
 import com.wc.ai_passage_creator.model.dto.ArticleState.ImageRequirement;
 import com.wc.ai_passage_creator.model.dto.ArticleState.ImageResult;
 import com.wc.ai_passage_creator.model.dto.ArticleState.OutlineResult;
 import com.wc.ai_passage_creator.model.dto.ArticleState.TitleResult;
-import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.enums.SseMessageTypeEnum;
+import com.wc.ai_passage_creator.service.ArticleService;
 import com.wc.ai_passage_creator.service.SseEmitterManager;
 
 import cn.hutool.core.lang.UUID;
@@ -55,7 +52,7 @@ public class ArticlePipelineService {
     private ImageAgentService imageAgentService; // 图片搜索智能体（其实没有调用大模型）
 
     @Resource
-    private ArticleMapper articleMapper;
+    private ArticleService articleService;
 
     @Resource
     private SseEmitterManager sseEmitterManager;
@@ -75,16 +72,14 @@ public class ArticlePipelineService {
         articleState.setStatus("PENDING");
 
         //先落库，再丢给线程池执行
-        Article article = toArticle(articleState);
-        articleMapper.insert(article);
-        Long articleId = article.getId();
+        Long articleId = articleService.createArticle(articleState);
 
         try {
             executor.execute(() -> execute(articleId, articleState));
         } catch (TaskRejectedException e) {
             log.warn("文章生成任务被线程池拒绝, taskId={}", articleState.getTaskId(), e);
             String message = "系统繁忙，请稍后重试";
-            markStatus(articleId, "FAILED", message);
+            articleService.updateStatus(articleId, "FAILED", message);
             sendText(articleState.getTaskId(), SseMessageTypeEnum.ERROR, message);
             sseEmitterManager.complete(articleState.getTaskId());
             throw new BusinessException(ErrorCode.OPERATION_ERROR, message);
@@ -95,10 +90,10 @@ public class ArticlePipelineService {
 
     // 执行流水线
     private void execute(Long articleId, ArticleState state) {
-        markStatus(articleId, "PROCESSING", null);
+        articleService.updateStatus(articleId, "PROCESSING", null);
         try {
             run(state);
-            persistFinal(articleId, state);
+            articleService.updateResult(articleId, state);
 
             Map<String, Object> data = new HashMap<>();
             data.put("taskId", state.getTaskId());
@@ -108,56 +103,10 @@ public class ArticlePipelineService {
         } catch (Exception e) {
             log.error("文章生成失败, taskId={}", state.getTaskId(), e);
             String message = errorMessage(e);
-            markStatus(articleId, "FAILED", message);
+            articleService.updateStatus(articleId, "FAILED", message);
             sendText(state.getTaskId(), SseMessageTypeEnum.ERROR, message);
             sseEmitterManager.complete(state.getTaskId());
         }
-    }
-
-    // 更新状态
-    private void markStatus(Long articleId, String status, String errorMessage) {
-        Article update = new Article();
-        update.setId(articleId);
-        update.setStatus(status);
-        update.setErrorMessage(errorMessage);
-        update.setUpdateTime(LocalDateTime.now());
-        if ("COMPLETED".equals(status)) {
-            update.setCompletedTime(LocalDateTime.now());
-        }
-        articleMapper.update(update);
-    }
-
-    /**
-     * 生成成功后一次性回写全部结果，保证 SSE 断开后仍能通过 taskId 查到完整文章。
-     */
-    private void persistFinal(Long articleId, ArticleState state) {
-        Article update = new Article();
-        update.setId(articleId);
-        if (state.getTitle() != null) {
-            update.setMainTitle(state.getTitle().getMainTitle());
-            update.setSubTitle(state.getTitle().getSubTitle());
-        }
-        if (state.getOutline() != null) {
-            update.setOutline(JSONUtil.toJsonStr(state.getOutline()));
-        }
-        update.setContent(state.getContent());
-        update.setFullContent(state.getFullContent());
-        update.setCoverImage(state.getCoverImage());
-        if (state.getImageResults() != null) {
-            update.setImages(JSONUtil.toJsonStr(state.getImageResults()));
-        }
-        update.setStatus("COMPLETED");
-        update.setCompletedTime(LocalDateTime.now());
-        update.setUpdateTime(LocalDateTime.now());
-        articleMapper.update(update);
-    }
-
-    /**
-     * 按任务ID查询
-     */
-    public Article getByTaskId(String taskId)
-    {
-        return articleMapper.selectOneByQuery(QueryWrapper.create().eq("taskId",taskId));
     }
 
     private void run(ArticleState state)
@@ -397,27 +346,6 @@ public class ArticlePipelineService {
             }
         }
         return null;
-    }
-
-    private Article toArticle(ArticleState state) {
-        Article article = new Article();
-        article.setTaskId(state.getTaskId());
-        article.setUserId(state.getUserId());
-        article.setTopic(state.getTopic());
-        article.setStatus(state.getStatus());
-        article.setErrorMessage(state.getErrorMessage());
-        article.setCreateTime(LocalDateTime.now());
-        article.setUpdateTime(LocalDateTime.now());
-        article.setIsDelete(0);
-
-        if (state.getTitle() != null) {
-            article.setMainTitle(state.getTitle().getMainTitle());
-            article.setSubTitle(state.getTitle().getSubTitle());
-        }
-        if (state.getOutline() != null) {
-            article.setOutline(JSONUtil.toJsonStr(state.getOutline()));
-        }
-        return article;
     }
 
     private String errorMessage(Throwable e) {
