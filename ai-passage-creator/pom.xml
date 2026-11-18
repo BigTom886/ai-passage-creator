@@ -135,6 +135,32 @@
      		<artifactId>cos_api</artifactId>
      		<version>5.6.227</version>
 		</dependency>
+
+		<!-- 文章导出 PDF：HTML/CSS 渲染成 PDF，需要中文字体文件（见 article.pdf.font-path） -->
+		<dependency>
+			<groupId>com.openhtmltopdf</groupId>
+			<artifactId>openhtmltopdf-pdfbox</artifactId>
+			<version>1.0.10</version>
+		</dependency>
+
+		<!-- Markdown 转 HTML -->
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark</artifactId>
+			<version>0.24.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.commonmark</groupId>
+			<artifactId>commonmark-ext-gfm-tables</artifactId>
+			<version>0.24.0</version>
+		</dependency>
+
+		<!-- openhtmltopdf 只接受 XHTML，用它把 Markdown 输出的 HTML 规范化为 XML -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>1.18.3</version>
+		</dependency>
 		
 
 

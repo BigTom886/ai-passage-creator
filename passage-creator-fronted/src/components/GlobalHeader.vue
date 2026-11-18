@@ -20,8 +20,13 @@
     return items
   })
 
-  /** 高亮当前所在菜单 */
-  const selectedKeys = computed(() => [route.path])
+  /** 高亮当前所在菜单：/passage/detail 等子页面也归到「AI 创作」 */
+  const selectedKeys = computed(() => {
+    if (route.path.startsWith('/passage')) {
+      return ['/passage']
+    }
+    return [route.path]
+  })
 
   function handleMenuClick({ key }: { key: string }) {
     if (key !== route.path) {

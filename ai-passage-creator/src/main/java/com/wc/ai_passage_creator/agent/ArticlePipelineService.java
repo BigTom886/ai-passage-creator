@@ -153,13 +153,6 @@ public class ArticlePipelineService {
         imageSummary.put("images", images);
         imageSummary.put("coverImage", state.getCoverImage());
         sendJson(taskId, SseMessageTypeEnum.AGENT5_COMPLETE, imageSummary);
-
-        //6.生成完整图文
-        state.setCurrentStep("COMPOSE");
-        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在合成图文");
-        String fullContent = compose(state);
-        state.setFullContent(fullContent);
-        sendJson(taskId, SseMessageTypeEnum.MERGE_COMPLETE, Map.of("fullContent", fullContent));
     }
 
     /**
@@ -270,82 +263,11 @@ public class ArticlePipelineService {
             sendJson(state.getTaskId(), SseMessageTypeEnum.IMAGE_COMPLETE, data);
         }
 
-        // 没有显式 cover 时，用第一张图兜底，保证 compose 能插入封面
+        // 没有显式 cover 时，用第一张图兜底，保证完整文章能插入封面
         if (state.getCoverImage() == null && positionOneImage != null) {
             state.setCoverImage(positionOneImage.getUrl());
         }
         return images;
-    }
-
-    /**
-     * 把正文和配图合成完整图文：
-     * 封面放最前面，正文插图插在对应章节的末尾（下一个 ## 标题之前）
-     */
-    private String compose(ArticleState state) {
-        String content = state.getContent();
-        ThrowUtils.throwIf(content == null || content.isBlank(), ErrorCode.PARAMS_ERROR, "正文为空");
-
-        if (state.getCoverImage() == null || state.getImageRequirements() == null) {
-            return content;
-        }
-        //   章节标题和位置对应关系
-        Map<Integer, String> sectionByPosition = new HashMap<>();
-        for (ArticleState.ImageRequirement req : state.getImageRequirements()) {
-            if (req.getSectionTitle() != null && !req.getSectionTitle().isBlank()) {
-                sectionByPosition.put(req.getPosition(), req.getSectionTitle());
-            }
-        }
-
-        //   章节标题和图片URL对应关系
-        Map<String, String> urlBySection = new HashMap<>();
-        String cover = state.getCoverImage();
-        for (ArticleState.ImageResult img : state.getImageResults()) {
-            if (img.getUrl() == null) {
-                continue;
-            }
-            String section = sectionByPosition.get(img.getPosition());
-            if (section != null) {
-                urlBySection.put(section, img.getUrl());
-            }
-        }
-
-        //   封面图放最前面，正文插图插在对应章节的末尾（下一个 ## 标题之前）
-        StringBuilder sb = new StringBuilder();
-        if (cover != null) {
-            sb.append("![](").append(cover).append(")\n\n");
-        }
-
-        //   当前正文行
-        String pending = null;
-        for (String line : content.split("\n", -1)) {
-            boolean heading = line.startsWith("## ");
-            if (heading && pending != null) {
-                sb.append("![](").append(pending).append(")\n\n");
-                pending = null;
-            }
-            sb.append(line).append("\n");
-            if (heading) {
-                pending = matchSection(urlBySection, line);
-            }
-        }
-        if (pending != null) {
-            sb.append("![](").append(pending).append(")\n\n");
-        }
-        return sb.toString().trim();
-    }
-
-    /**
-     * 模型给的章节标题可能带或不带 "##"，两边都去掉再比
-     */
-    private String matchSection(Map<String, String> urlBySection, String heading) {
-        String h = heading.replace("#", "").trim();
-        for (Map.Entry<String, String> entry : urlBySection.entrySet()) {
-            String t = entry.getKey().replace("#", "").trim();
-            if (!t.isEmpty() && (h.contains(t) || t.contains(h))) {
-                return entry.getValue();
-            }
-        }
-        return null;
     }
 
     private String errorMessage(Throwable e) {

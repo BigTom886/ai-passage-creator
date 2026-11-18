@@ -18,5 +18,3 @@ public interface TitleAgent
 @UserMessage("选题：{{topic}}") 拼用户消息,{{topic}} 会被下面 @V 标的值替换
 @V("topic") 把方法参数绑定到同名占位符
  */
-
-//TODO:每一个给Agent传入的数据参数使用AgentState类型，不然每次传入一些变量不优雅

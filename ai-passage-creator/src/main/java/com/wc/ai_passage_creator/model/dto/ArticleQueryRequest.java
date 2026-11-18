@@ -27,5 +27,10 @@ public class ArticleQueryRequest extends PageRequest implements Serializable {
      */
     private String status;
 
+    /**
+     * 搜索关键字：同时对 topic 和 mainTitle 做模糊匹配
+     */
+    private String searchKey;
+
     private static final long serialVersionUID = 1L;
 }

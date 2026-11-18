@@ -1,14 +1,17 @@
 /**
  * 通用类型定义
- *
- * 用户模块的接口与类型已由 openapi2ts 自动生成到 `src/api/`，
- * 此处仅保留尚未有后端实现（PassageController）的通用结构。
  */
 
-/** 分页结果（约定契约，后端段落接口补齐后改用生成的 API.Page* 类型） */
-export interface Page<T> {
-  /** 总条数 */
-  total: number
+/** 后端 MyBatis-Flex 分页结构 */
+export interface PageResult<T> {
   /** 当前页数据 */
-  list: T[]
+  records: T[]
+  /** 当前页号 */
+  pageNumber: number
+  /** 每页条数 */
+  pageSize: number
+  /** 总页数 */
+  totalPage: number
+  /** 总条数 */
+  totalRow: number
 }

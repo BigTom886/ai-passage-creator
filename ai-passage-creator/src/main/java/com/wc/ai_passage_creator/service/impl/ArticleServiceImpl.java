@@ -1,10 +1,17 @@
 package com.wc.ai_passage_creator.service.impl;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
+import com.mybatisflex.core.constant.SqlOperator;
 import com.mybatisflex.core.paginate.Page;
+import com.mybatisflex.core.query.QueryColumn;
+import com.mybatisflex.core.query.QueryCondition;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.wc.ai_passage_creator.exception.ErrorCode;
@@ -12,11 +19,13 @@ import com.wc.ai_passage_creator.exception.ThrowUtils;
 import com.wc.ai_passage_creator.mapper.ArticleMapper;
 import com.wc.ai_passage_creator.model.dto.ArticleQueryRequest;
 import com.wc.ai_passage_creator.model.dto.ArticleState;
+import com.wc.ai_passage_creator.model.dto.ArticleState.ImageResult;
 import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
 import com.wc.ai_passage_creator.service.ArticleService;
 
+import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 
 /**
@@ -84,7 +93,6 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             update.setOutline(JSONUtil.toJsonStr(state.getOutline()));
         }
         update.setContent(state.getContent());
-        update.setFullContent(state.getFullContent());
         update.setCoverImage(state.getCoverImage());
         if (state.getImageResults() != null) {
             update.setImages(JSONUtil.toJsonStr(state.getImageResults()));
@@ -121,6 +129,18 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
             queryWrapper.eq("status",request.getStatus());
         }
 
+        //关键字搜索：topic 或 mainTitle 模糊匹配
+        String searchKey = StrUtil.trimToNull(request.getSearchKey());
+        if(searchKey!=null)
+        {
+            String likeValue = "%" + searchKey + "%";
+            QueryCondition keywordCondition = QueryCondition.create(
+                            new QueryColumn("topic"), SqlOperator.LIKE, likeValue)
+                    .or(QueryCondition.create(
+                            new QueryColumn("mainTitle"), SqlOperator.LIKE, likeValue));
+            queryWrapper.and(keywordCondition);
+        }
+
         //分页查询
         Page<Article> page = Page.of(pageNum, size);
         return this.page(page, queryWrapper);
@@ -145,5 +165,100 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
 
         // Article 配置了 @Column(isLogicDelete = true)，removeById 实际执行的是逻辑删除
         return this.removeById(id);
+    }
+
+    @Override
+    public String composeFullContent(Article article) {
+        String content = article.getContent();
+        ThrowUtils.throwIf(StrUtil.isBlank(content), ErrorCode.OPERATION_ERROR, "正文为空");
+
+        List<ImageResult> images = parseImages(article.getImages());
+        String coverImage = article.getCoverImage();
+
+        // 没有封面也没有配图时，完整文章就是正文本身
+        if (StrUtil.isBlank(coverImage) && images.isEmpty()) {
+            return content;
+        }
+
+        // 章节标题 -> 配图 URL（ImageResult 里已经带了 sectionTitle 时用得上）
+        Map<String, String> urlBySection = new HashMap<>();
+        // sectionTitle 为空的配图（现有流水线的常态）按出现顺序依次插到第 N 个 ## 章节末尾
+        Map<Integer, String> urlBySectionOrder = new LinkedHashMap<>();
+        int order = 0;
+        for (ImageResult image : images) {
+            if (StrUtil.isBlank(image.getUrl())) {
+                continue;
+            }
+            // 封面已经单独放在文首，避免重复插图
+            if (StrUtil.isNotBlank(coverImage) && coverImage.equals(image.getUrl())) {
+                continue;
+            }
+            if (StrUtil.isNotBlank(image.getSectionTitle())) {
+                urlBySection.put(normalizeHeading(image.getSectionTitle()), image.getUrl());
+            } else {
+                urlBySectionOrder.put(++order, image.getUrl());
+            }
+        }
+
+        StringBuilder markdown = new StringBuilder();
+        if (StrUtil.isNotBlank(coverImage)) {
+            markdown.append("![](").append(coverImage).append(")\n\n");
+        }
+
+        // 封面在最前；每个 ## 章节的插图放在该章节末尾（下一个 ## 之前）
+        String pendingImage = null;
+        int sectionIndex = 0;
+        Map<Integer, String> unusedImages = new LinkedHashMap<>(urlBySectionOrder);
+        for (String line : content.split("\n", -1)) {
+            if (line.startsWith("## ")) {
+                if (pendingImage != null) {
+                    markdown.append("![](").append(pendingImage).append(")\n\n");
+                    pendingImage = null;
+                }
+                sectionIndex++;
+                pendingImage = matchSection(urlBySection, line);
+                if (pendingImage == null) {
+                    pendingImage = unusedImages.remove(sectionIndex);
+                }
+            }
+            markdown.append(line).append("\n");
+        }
+        if (pendingImage != null) {
+            markdown.append("![](").append(pendingImage).append(")\n\n");
+        }
+        // 章节数少于配图数时，剩余配图追加到文末，避免丢图
+        for (String url : unusedImages.values()) {
+            markdown.append("![](").append(url).append(")\n\n");
+        }
+        return markdown.toString().trim();
+    }
+
+    /** 解析 images 字段里存的 JSON 数组，格式异常时按“没有配图”处理 */
+    private List<ImageResult> parseImages(String imagesJson) {
+        if (StrUtil.isBlank(imagesJson)) {
+            return List.of();
+        }
+        try {
+            return JSONUtil.toList(imagesJson, ImageResult.class);
+        } catch (Exception e) {
+            return List.of();
+        }
+    }
+
+    /** 模型给的章节标题可能带或不带 "##"，统一去掉再比较 */
+    private String normalizeHeading(String heading) {
+        return heading.replace("#", "").trim();
+    }
+
+    private String matchSection(Map<String, String> urlBySection, String heading) {
+        String current = normalizeHeading(heading);
+        for (Map.Entry<String, String> entry : urlBySection.entrySet()) {
+            String section = entry.getKey();
+            if (!section.isEmpty()
+                    && (current.contains(section) || section.contains(current))) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 }

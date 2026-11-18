@@ -5,7 +5,9 @@
     <!-- 主要内容区域 -->
     <a-layout-content class="main-content">
       <router-view v-slot="{ Component }">
-        <keep-alive>
+        <!-- 只缓存列表页（保留筛选和分页）；详情 / 完整文章 / 创作页每次进入都重新加载，
+             否则 keep-alive 复用旧组件会一直显示上一次的文章 -->
+        <keep-alive :include="['PassageListPage']">
           <component :is="Component" />
         </keep-alive>
       </router-view>

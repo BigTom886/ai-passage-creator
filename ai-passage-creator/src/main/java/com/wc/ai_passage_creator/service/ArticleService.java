@@ -74,4 +74,14 @@ public interface ArticleService extends IService<Article> {
      * @return 是否删除成功
      */
     boolean deleteArticle(Long id, User loginUser);
+
+    /**
+     * 按需合成完整图文（Markdown）：封面在最前，每个章节末尾插入对应配图。
+     *
+     * <p>生成流水线不再合成，只有用户查看完整文章时才调用。</p>
+     *
+     * @param article 已落库的文章
+     * @return 带配图的 Markdown 全文
+     */
+    String composeFullContent(Article article);
 }

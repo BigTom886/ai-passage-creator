@@ -97,3 +97,10 @@ cos:
     region: ${COS_REGION:ap-guangzhou}
     bucket: ${COS_BUCKET:}
 
+# ===== 文章导出 PDF =====
+article:
+  pdf:
+    # 中文 TTF 字体文件；留空则自动探测 C:/Windows/Fonts/simhei.ttf 等常见路径。
+    # 注意 TTC 字体集（msyh.ttc / simsun.ttc）无法被 PDF 渲染器直接加载
+    font-path: ${ARTICLE_PDF_FONT_PATH:}
+

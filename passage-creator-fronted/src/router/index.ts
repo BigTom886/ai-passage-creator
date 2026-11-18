@@ -26,10 +26,22 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: 'AI 创作', requiresLogin: true },
       },
       {
-        path: 'passage/edit/:id?',
-        name: '段落编辑',
+        path: 'passage/edit',
+        name: '文章生成',
         component: () => import('@/pages/passage/PassageEditPage.vue'),
-        meta: { title: '段落编辑', requiresLogin: true },
+        meta: { title: 'AI 文章创作', requiresLogin: true },
+      },
+      {
+        path: 'passage/detail/:taskId',
+        name: '文章详情',
+        component: () => import('@/pages/passage/ArticleDetailPage.vue'),
+        meta: { title: '文章详情', requiresLogin: true },
+      },
+      {
+        path: 'passage/full/:taskId',
+        name: '完整文章',
+        component: () => import('@/pages/passage/ArticleFullPage.vue'),
+        meta: { title: '完整文章', requiresLogin: true },
       },
       {
         path: 'admin/userManage',

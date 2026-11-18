@@ -1,176 +1,182 @@
 <script setup lang="ts">
-  import { computed, onMounted, reactive, ref } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  import { computed, onBeforeUnmount, ref } from 'vue'
+  import { useRouter } from 'vue-router'
   import { message } from 'ant-design-vue'
-  import { createPassage, generatePassage, getPassage, updatePassage } from '@/service/passage'
+  import ArticlePreview from '@/components/ArticlePreview.vue'
+  import TopicInsights from '@/components/TopicInsights.vue'
+  import { useArticleStream } from '@/composables/useArticleStream'
+  import { CREATION_QUOTA } from '@/constants/article'
+  import { generateArticle, getArticleByTaskId } from '@/service/article'
+  import type { ArticleVO } from '@/types/article'
 
-  const route = useRoute()
   const router = useRouter()
 
-  /** 段落 id，编辑态存在 */
-  const passageId = computed(() => {
-    const raw = route.params.id
-    const id = Number(raw)
-    return Number.isFinite(id) && id > 0 ? id : undefined
+  const topic = ref('')
+  const taskId = ref('')
+
+  const {
+    running,
+    stage,
+    mainTitle,
+    subTitle,
+    outline,
+    content,
+    images,
+    coverImage,
+    errorMessage,
+    finished,
+    start,
+    stop,
+  } = useArticleStream()
+
+  /** 列表查询回来的最终文章 */
+  const finalArticle = ref<ArticleVO | null>(null)
+
+  const hasResult = computed(
+    () => Boolean(mainTitle.value || content.value || finalArticle.value || finished.value),
+  )
+
+  const previewStatus = computed(() => {
+    if (errorMessage.value) {
+      return 'FAILED'
+    }
+    if (running.value) {
+      return 'PROCESSING'
+    }
+    return finalArticle.value?.status || (finished.value ? 'COMPLETED' : '')
   })
 
-  const isEdit = computed(() => passageId.value !== undefined)
-
-  const form = reactive({
-    title: '',
-    content: '',
-    prompt: '',
-    model: 'default',
-  })
-
-  const loading = ref(false)
-  const saving = ref(false)
-  const generating = ref(false)
-
-  /** 可选模型，实际取值以后端配置为准 */
-  const modelOptions = [
-    { value: 'default', label: '默认模型' },
-    { value: 'gpt-4o-mini', label: 'gpt-4o-mini' },
-    { value: 'deepseek-chat', label: 'deepseek-chat' },
-    { value: 'qwen-plus', label: 'qwen-plus' },
-  ]
-
-  async function loadDetail() {
-    if (!passageId.value) {
-      return
-    }
-    loading.value = true
-    try {
-      const detail = await getPassage(passageId.value)
-      form.title = detail?.title ?? ''
-      form.content = detail?.content ?? ''
-      form.prompt = detail?.prompt ?? ''
-      form.model = detail?.model ?? 'default'
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '段落详情加载失败')
-    } finally {
-      loading.value = false
-    }
-  }
+  const previewContent = computed(
+    () => content.value || finalArticle.value?.content || '',
+  )
+  const previewOutline = computed(() =>
+    outline.value.length ? outline.value : (finalArticle.value?.outline ?? []),
+  )
+  const previewImages = computed(() =>
+    images.value.length ? images.value : (finalArticle.value?.images ?? []),
+  )
 
   async function handleGenerate() {
-    if (!form.prompt.trim()) {
-      message.warning('请先填写提示词')
+    const text = topic.value.trim()
+    if (!text) {
+      message.warning('请先填写文章选题')
       return
     }
-    generating.value = true
+
+    finalArticle.value = null
     try {
-      const content = await generatePassage({
-        prompt: form.prompt,
-        model: form.model === 'default' ? undefined : form.model,
+      taskId.value = await generateArticle(text)
+      message.success('生成任务已提交')
+      start(taskId.value, async () => {
+        // 收到 ALL_COMPLETE 后重新查一次，拿到落库后的完整结果
+        try {
+          finalArticle.value = await getArticleByTaskId(taskId.value)
+        } catch {
+          // 查询失败不影响已经流式展示的内容
+        }
       })
-      form.content = content ?? ''
-      if (!form.title) {
-        form.title = form.prompt.slice(0, 20)
-      }
-      message.success('生成完成，可继续手动润色')
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'AI 生成失败')
-    } finally {
-      generating.value = false
+      message.error(error instanceof Error ? error.message : '发起生成失败')
     }
   }
 
-  async function handleSave() {
-    if (!form.title.trim()) {
-      message.warning('请填写标题')
+  /** 点击热门选题，回填到选题输入框 */
+  function handleSelectTopic(value: string) {
+    if (running.value) {
       return
     }
-    if (!form.content.trim()) {
-      message.warning('请填写内容')
-      return
-    }
-    saving.value = true
-    try {
-      const payload = {
-        id: passageId.value,
-        title: form.title,
-        content: form.content,
-        prompt: form.prompt,
-        model: form.model === 'default' ? undefined : form.model,
-      }
-      if (isEdit.value) {
-        await updatePassage(payload)
-        message.success('保存成功')
-      } else {
-        await createPassage(payload)
-        message.success('创建成功')
-      }
-      router.push('/passage')
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败')
-    } finally {
-      saving.value = false
-    }
+    topic.value = value
   }
 
-  onMounted(loadDetail)
+  function handleStop() {
+    stop()
+    message.info('已停止接收实时内容，后端仍会继续生成')
+  }
+
+  onBeforeUnmount(stop)
 </script>
 
 <template>
   <div class="page">
-    <a-card :bordered="false" :loading="loading">
+    <TopicInsights
+      :quota-total="CREATION_QUOTA.total"
+      :quota-remaining="CREATION_QUOTA.remaining"
+      @select-topic="handleSelectTopic"
+    />
+
+    <a-card :bordered="false">
       <template #title>
         <div class="card-title">
-          <span>{{ isEdit ? '编辑段落' : '新建段落' }}</span>
-          <a-button size="small" @click="router.back()">返回</a-button>
+          <span>AI 文章创作</span>
+          <a-button size="small" @click="router.push('/passage')">我的文章</a-button>
         </div>
       </template>
 
       <a-form layout="vertical">
-        <a-form-item label="标题">
-          <a-input v-model:value="form.title" placeholder="给这段内容起个名字" allow-clear />
-        </a-form-item>
-
-        <a-form-item label="提示词">
+        <a-form-item label="文章选题">
           <a-textarea
-            v-model:value="form.prompt"
+            v-model:value="topic"
             :rows="3"
-            placeholder="描述你想要的段落，例如：写一段介绍 Spring Boot 依赖注入的短文"
+            :disabled="running"
+            placeholder="例如：Spring Boot 依赖注入的三个核心注解"
             allow-clear
           />
         </a-form-item>
 
-        <a-form-item label="模型">
-          <a-select v-model:value="form.model" :options="modelOptions" style="width: 220px" />
-          <a-button
-            type="primary"
-            style="margin-left: 12px"
-            :loading="generating"
-            @click="handleGenerate"
-          >
-            AI 生成
+        <a-space>
+          <a-button type="primary" :loading="running" @click="handleGenerate">
+            {{ running ? '生成中...' : '开始生成' }}
           </a-button>
-        </a-form-item>
-
-        <a-form-item label="正文">
-          <a-textarea
-            v-model:value="form.content"
-            :rows="14"
-            placeholder="生成的内容会填到这里，也可以直接手写"
-            allow-clear
-          />
-        </a-form-item>
-
-        <a-form-item>
-          <a-space>
-            <a-button type="primary" :loading="saving" @click="handleSave">保存</a-button>
-            <a-button @click="router.push('/passage')">取消</a-button>
-          </a-space>
-        </a-form-item>
+          <a-button v-if="running" danger @click="handleStop">停止接收</a-button>
+          <a-button v-if="taskId" @click="router.push(`/passage/detail/${taskId}`)">
+            查看详情
+          </a-button>
+          <a-button
+            v-if="taskId && !running && (finished || finalArticle?.status === 'COMPLETED')"
+            type="primary"
+            ghost
+            @click="router.push(`/passage/full/${taskId}`)"
+          >
+            查看完整文章
+          </a-button>
+        </a-space>
       </a-form>
+
+      <div v-if="running" class="stage">
+        <a-spin size="small" />
+        <span class="stage-text">{{ stage || '任务已提交，等待模型响应...' }}</span>
+        <span class="hint">正文会逐字输出，请保持页面打开</span>
+      </div>
+
+      <a-alert
+        v-if="errorMessage"
+        class="alert"
+        type="error"
+        show-icon
+        :message="errorMessage"
+      />
+
+      <ArticlePreview
+        v-if="hasResult"
+        :main-title="mainTitle || finalArticle?.mainTitle"
+        :sub-title="subTitle || finalArticle?.subTitle"
+        :topic="finalArticle?.topic || topic"
+        :status="previewStatus"
+        :outline="previewOutline"
+        :images="previewImages"
+        :cover-image="coverImage || finalArticle?.coverImage"
+        :content="previewContent"
+      />
     </a-card>
   </div>
 </template>
 
 <style scoped>
   .page {
-    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 1080px;
     margin: 0 auto;
   }
 
@@ -178,5 +184,30 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .stage {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #f6ffed;
+    border: 1px solid #b7eb8f;
+    border-radius: 8px;
+  }
+
+  .stage-text {
+    color: rgba(0, 0, 0, 0.75);
+  }
+
+  .hint {
+    margin-left: auto;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
+  }
+
+  .alert {
+    margin-top: 16px;
   }
 </style>
