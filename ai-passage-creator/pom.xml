@@ -129,13 +129,6 @@
 			<version>1.23.0-beta33</version>
 		</dependency>
 
-		<!-- 腾讯云 COS 存储服务 -->
-		<dependency>
-     		<groupId>com.qcloud</groupId>
-     		<artifactId>cos_api</artifactId>
-     		<version>5.6.227</version>
-		</dependency>
-
 		<!-- 文章导出 PDF：HTML/CSS 渲染成 PDF，需要中文字体文件（见 article.pdf.font-path） -->
 		<dependency>
 			<groupId>com.openhtmltopdf</groupId>
@@ -155,13 +148,27 @@
 			<version>0.24.0</version>
 		</dependency>
 
-		<!-- openhtmltopdf 只接受 XHTML，用它把 Markdown 输出的 HTML 规范化为 XML -->
+		<!-- openhtmltopdf 只接受 XHTML，用它把 Markdown 输出的 HTML 规范化为 XML；
+		     同时用于 EmojiPackService 抓取 Bing 图片搜索结果 -->
 		<dependency>
 			<groupId>org.jsoup</groupId>
 			<artifactId>jsoup</artifactId>
 			<version>1.18.3</version>
 		</dependency>
-		
+
+		<!-- 腾讯云 COS SDK -->
+        <dependency>
+            <groupId>com.qcloud</groupId>
+            <artifactId>cos_api</artifactId>
+            <version>5.6.228</version>
+        </dependency>
+
+		<!-- HTTP 客户端：CosService 下载外链图片后转存 COS -->
+		<dependency>
+			<groupId>com.squareup.okhttp3</groupId>
+			<artifactId>okhttp</artifactId>
+			<version>4.12.0</version>
+		</dependency>
 
 
 	</dependencies>

@@ -25,7 +25,7 @@ import com.wc.ai_passage_creator.model.dto.UserUpdateRequest;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.vo.LoginUserVO;
 import com.wc.ai_passage_creator.model.vo.UserVO;
-import com.wc.ai_passage_creator.service.impl.UserService;
+import com.wc.ai_passage_creator.service.UserService;
 
 import cn.hutool.core.bean.BeanUtil;
 import io.swagger.v3.oas.annotations.Operation;

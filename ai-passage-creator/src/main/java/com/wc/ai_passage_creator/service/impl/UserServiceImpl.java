@@ -21,6 +21,7 @@ import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
 import com.wc.ai_passage_creator.model.vo.LoginUserVO;
 import com.wc.ai_passage_creator.model.vo.UserVO;
+import com.wc.ai_passage_creator.service.UserService;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -32,7 +33,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     
     @Override
-    public long userRegister(String userAccount, String userPassword, String checkPassword) {
+    public long userRegister(String userAccount, String userPassword, String checkPassword) 
+    {
         
         //1.参数检验
         if(StrUtil.hasBlank(userAccount, userPassword, checkPassword))

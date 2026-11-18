@@ -24,6 +24,10 @@ export interface ArticleImageItem {
   keywords?: string
   sectionTitle?: string
   description?: string
+  /** cover / inline */
+  type?: string
+  /** photo / icon / emoji / diagram */
+  role?: string
 }
 
 /** 文章视图（GET /article/{taskId} 与分页列表的 records） */

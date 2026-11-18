@@ -72,6 +72,13 @@
     border-radius: 8px;
   }
 
+  /* Iconify 图标是 64px 的矢量小图，按原始尺寸展示，避免被拉伸成整宽配图 */
+  .markdown-body :deep(img[src*="iconify"]) {
+    width: 64px;
+    margin: 10px 0;
+    border-radius: 0;
+  }
+
   .markdown-body :deep(blockquote) {
     margin: 0 0 14px;
     padding: 8px 16px;

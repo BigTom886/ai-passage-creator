@@ -1,6 +1,5 @@
 package com.wc.ai_passage_creator.agent;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,11 +142,14 @@ public class ArticlePipelineService {
         state.setImageRequirements(requirements);
         sendJson(taskId, SseMessageTypeEnum.AGENT4_COMPLETE, requirements);
 
-        //5.搜索图片（逐张推送）
+        //5.生成配图并上传 COS（逐张推送）
         state.setCurrentStep("IMAGE");
-        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在搜索配图");
-        List<ImageResult> images = fetchImages(state, requirements);
-        state.setImageResults(images);
+        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成配图");
+        imageAgentService.agent5GenerateImages(state,
+                message -> sseEmitterManager.send(taskId, message));
+
+        List<ImageResult> images = state.getImageResults() == null
+                ? List.of() : state.getImageResults();
 
         Map<String, Object> imageSummary = new HashMap<>();
         imageSummary.put("images", images);
@@ -234,40 +236,6 @@ public class ArticlePipelineService {
         }
         ThrowUtils.throwIf(text.isBlank(), ErrorCode.OPERATION_ERROR, "正文生成结果为空");
         return text;
-    }
-
-    /**
-     * 逐张取图并推送 IMAGE_COMPLETE，同时确定封面图。
-     */
-    private List<ImageResult> fetchImages(ArticleState state, List<ImageRequirement> requirements) {
-        List<ImageResult> images = new ArrayList<>();
-        ImageResult positionOneImage = null;
-        int total = requirements.size();
-
-        for (int i = 0; i < total; i++) {
-            ImageRequirement requirement = requirements.get(i);
-            ImageResult image = imageAgentService.fetch(requirement);
-            images.add(image);
-
-            if ("cover".equalsIgnoreCase(requirement.getType()) && state.getCoverImage() == null) {
-                state.setCoverImage(image.getUrl());
-            }
-            if (Integer.valueOf(1).equals(requirement.getPosition())) {
-                positionOneImage = image;
-            }
-
-            Map<String, Object> data = new HashMap<>();
-            data.put("index", i + 1);
-            data.put("total", total);
-            data.put("image", image);
-            sendJson(state.getTaskId(), SseMessageTypeEnum.IMAGE_COMPLETE, data);
-        }
-
-        // 没有显式 cover 时，用第一张图兜底，保证完整文章能插入封面
-        if (state.getCoverImage() == null && positionOneImage != null) {
-            state.setCoverImage(positionOneImage.getUrl());
-        }
-        return images;
     }
 
     private String errorMessage(Throwable e) {

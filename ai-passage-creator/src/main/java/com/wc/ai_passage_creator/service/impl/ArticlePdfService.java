@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.service;
+package com.wc.ai_passage_creator.service.impl;
 
 import java.awt.Color;
 import java.awt.Graphics2D;

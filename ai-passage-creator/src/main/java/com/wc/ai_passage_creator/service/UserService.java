@@ -1,4 +1,4 @@
-package com.wc.ai_passage_creator.service.impl;
+package com.wc.ai_passage_creator.service;
 
 import java.util.List;
 

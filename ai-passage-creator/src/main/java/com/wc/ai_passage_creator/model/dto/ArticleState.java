@@ -130,6 +130,10 @@ public class ArticleState implements Serializable {
         private String type;      // 图的类型，如："cover"
         private String sectionTitle; // 图所属章节标题
         private String keywords;     // 图的关键词
+        private String imageSource;  // 配图方式，取 ImageMethodEnum.value（如 PEXELS/ICONIFY/SVG_DIAGRAM），为空则默认图库检索
+        private String prompt;       // AI 生图或示意图的提示词（imageSource 为生成型时使用）
+        private String role;         // 排版角色：photo / icon / diagram / emoji
+        private String description;  // 图片内容描述，合并时作为 alt 文本
     }
     
     //配图结果
@@ -141,7 +145,9 @@ public class ArticleState implements Serializable {
         private String method; // 图的生成方法，如："gpt"
         private String keywords; // 图的关键词
         private String sectionTitle; // 图所属章节标题
-        private String description; // 图的描述
+        private String description; // 图的描述，合并时作为 alt 文本
+        private String type; // cover / inline，合并时用于识别封面
+        private String role; // photo / icon / diagram / emoji，合并时用于选择排版方式
     }
 
     /**

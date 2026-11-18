@@ -87,6 +87,25 @@ pexels:
   api-key: ${PEXELS_API_KEY:}
   base-url: https://api.pexels.com/v1
 
+# ===== 图标库：Iconify（智能体5 使用，Step 5 才真正用到）=====
+iconify:
+  api-url: ${ICONIFY_API_URL:https://api.iconify.design}
+  # 搜索结果取第一个图标，limit 越大请求体越大，10 已足够
+  search-limit: ${ICONIFY_SEARCH_LIMIT:10}
+  # 生成的 SVG 请求参数：高度（px），<=0 表示不限制
+  default-height: ${ICONIFY_DEFAULT_HEIGHT:64}
+  # 图标颜色，留空则使用 SVG 的 currentColor；支持 #000000 这类十六进制值
+  default-color: ${ICONIFY_DEFAULT_COLOR:}
+
+# ===== 表情包：Bing 图片搜索（智能体5 使用，Step 5 才真正用到）=====
+# 无官方 API，走 HTML 抓取，Bing 改版会导致抓取失效，届时改这里的选择器逻辑即可
+emoji-pack:
+  search-url: ${EMOJI_PACK_SEARCH_URL:https://cn.bing.com/images/async}
+  # 程序固定拼接在关键词后面的后缀，不依赖 AI 返回
+  suffix: ${EMOJI_PACK_SUFFIX:表情包}
+  # 请求超时时间（毫秒）
+  timeout: ${EMOJI_PACK_TIMEOUT:10000}
+
 # ===== 对象存储：腾讯云 COS（智能体5 使用，Step 5 才真正用到）=====
 # 字段名与 application-local.yml 保持一致，@Value 不做驼峰/中划线转换
 cos:

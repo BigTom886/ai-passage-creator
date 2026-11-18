@@ -1,0 +1,14 @@
+{
+  "ts": "2026-11-16T05:34:44.093Z",
+  "url": "/v1/messages",
+  "body": {
+    "model": "Qwen3.8-Flash-Next-FP4-Local",
+    "max_tokens": 16,
+    "messages": [
+      {
+        "role": "user",
+        "content": "say ok"
+      }
+    ]
+  }
+}

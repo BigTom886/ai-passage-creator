@@ -1,7 +1,10 @@
 package com.wc.ai_passage_creator.service.impl;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -173,64 +176,106 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         ThrowUtils.throwIf(StrUtil.isBlank(content), ErrorCode.OPERATION_ERROR, "正文为空");
 
         List<ImageResult> images = parseImages(article.getImages());
-        String coverImage = article.getCoverImage();
 
-        // 没有封面也没有配图时，完整文章就是正文本身
-        if (StrUtil.isBlank(coverImage) && images.isEmpty()) {
+        // 1. 按 position 排序：并行取图时 List 顺序不可靠，position 才是计划顺序
+        List<ImageResult> sortedImages = images.stream()
+                .filter(image -> StrUtil.isNotBlank(image.getUrl()))
+                .sorted(Comparator.comparing(ImageResult::getPosition,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+
+        if (sortedImages.isEmpty() && StrUtil.isBlank(article.getCoverImage())) {
             return content;
         }
 
-        // 章节标题 -> 配图 URL（ImageResult 里已经带了 sectionTitle 时用得上）
-        Map<String, String> urlBySection = new HashMap<>();
-        // sectionTitle 为空的配图（现有流水线的常态）按出现顺序依次插到第 N 个 ## 章节末尾
-        Map<Integer, String> urlBySectionOrder = new LinkedHashMap<>();
-        int order = 0;
-        for (ImageResult image : images) {
-            if (StrUtil.isBlank(image.getUrl())) {
-                continue;
-            }
-            // 封面已经单独放在文首，避免重复插图
-            if (StrUtil.isNotBlank(coverImage) && coverImage.equals(image.getUrl())) {
+        // 2. 封面：优先 type=cover，其次文章表字段，最后取第一张
+        ImageResult cover = sortedImages.stream()
+                .filter(image -> "cover".equalsIgnoreCase(image.getType()))
+                .findFirst()
+                .orElse(null);
+        String coverUrl = cover != null ? cover.getUrl() : article.getCoverImage();
+        if (StrUtil.isBlank(coverUrl) && !sortedImages.isEmpty()) {
+            cover = sortedImages.get(0);
+            coverUrl = cover.getUrl();
+        }
+
+        // 3. 章节 -> 多张配图（同一章节允许多张，按 position 顺序）；无章节标题的进入待分配队列
+        Map<String, List<ImageResult>> imagesBySection = new LinkedHashMap<>();
+        ArrayDeque<ImageResult> unanchored = new ArrayDeque<>();
+        for (ImageResult image : sortedImages) {
+            // 封面已经单独放在文首，避免重复插入
+            if (image == cover) {
                 continue;
             }
             if (StrUtil.isNotBlank(image.getSectionTitle())) {
-                urlBySection.put(normalizeHeading(image.getSectionTitle()), image.getUrl());
+                imagesBySection.computeIfAbsent(normalizeHeading(image.getSectionTitle()),
+                        key -> new ArrayList<>()).add(image);
             } else {
-                urlBySectionOrder.put(++order, image.getUrl());
+                unanchored.add(image);
             }
         }
 
         StringBuilder markdown = new StringBuilder();
-        if (StrUtil.isNotBlank(coverImage)) {
-            markdown.append("![](").append(coverImage).append(")\n\n");
+        if (StrUtil.isNotBlank(coverUrl)) {
+            appendImage(markdown, cover, coverUrl, "封面图");
         }
 
-        // 封面在最前；每个 ## 章节的插图放在该章节末尾（下一个 ## 之前）
-        String pendingImage = null;
-        int sectionIndex = 0;
-        Map<Integer, String> unusedImages = new LinkedHashMap<>(urlBySectionOrder);
+        // 4. 每个 ## 章节的配图放在该章节末尾（下一个 ## 之前），一章可以放多张
+        List<ImageResult> pending = new ArrayList<>();
         for (String line : content.split("\n", -1)) {
             if (line.startsWith("## ")) {
-                if (pendingImage != null) {
-                    markdown.append("![](").append(pendingImage).append(")\n\n");
-                    pendingImage = null;
-                }
-                sectionIndex++;
-                pendingImage = matchSection(urlBySection, line);
-                if (pendingImage == null) {
-                    pendingImage = unusedImages.remove(sectionIndex);
+                appendImages(markdown, pending);
+                pending.clear();
+
+                List<ImageResult> matched = takeSectionImages(imagesBySection, line);
+                if (matched != null) {
+                    pending.addAll(matched);
+                } else if (!unanchored.isEmpty()) {
+                    pending.add(unanchored.poll());
                 }
             }
             markdown.append(line).append("\n");
         }
-        if (pendingImage != null) {
-            markdown.append("![](").append(pendingImage).append(")\n\n");
-        }
-        // 章节数少于配图数时，剩余配图追加到文末，避免丢图
-        for (String url : unusedImages.values()) {
-            markdown.append("![](").append(url).append(")\n\n");
-        }
+        appendImages(markdown, pending);
+
+        // 5. 标题被改写、或章节数少于配图数时，剩余图片追加到文末，避免丢图
+        imagesBySection.values().forEach(rest -> appendImages(markdown, rest));
+        appendImages(markdown, new ArrayList<>(unanchored));
+
         return markdown.toString().trim();
+    }
+
+    /**
+     * 追加一组配图（同一章节可能有多张）
+     */
+    private void appendImages(StringBuilder markdown, List<ImageResult> images) {
+        if (images == null || images.isEmpty()) {
+            return;
+        }
+        for (ImageResult image : images) {
+            appendImage(markdown, image, image.getUrl(), "配图");
+        }
+    }
+
+    /**
+     * 追加单张配图，alt 优先取模型给的描述
+     */
+    private void appendImage(StringBuilder markdown, ImageResult image, String url, String defaultAlt) {
+        String alt = image == null ? defaultAlt : imageAlt(image, defaultAlt);
+        markdown.append("![").append(alt).append("](").append(url).append(")\n\n");
+    }
+
+    /**
+     * alt 文本：描述 > 关键词 > 兜底文案，并去掉会破坏 Markdown 语法的字符
+     */
+    private String imageAlt(ImageResult image, String defaultAlt) {
+        String alt = StrUtil.isNotBlank(image.getDescription())
+                ? image.getDescription()
+                : image.getKeywords();
+        if (StrUtil.isBlank(alt)) {
+            return defaultAlt;
+        }
+        return alt.replaceAll("[\\[\\]\\r\\n]", " ").trim();
     }
 
     /** 解析 images 字段里存的 JSON 数组，格式异常时按“没有配图”处理 */
@@ -250,12 +295,17 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         return heading.replace("#", "").trim();
     }
 
-    private String matchSection(Map<String, String> urlBySection, String heading) {
+    /**
+     * 取出与当前标题匹配的一组配图，取出后从 Map 中移除，避免重复插入
+     */
+    private List<ImageResult> takeSectionImages(Map<String, List<ImageResult>> imagesBySection, String heading) {
         String current = normalizeHeading(heading);
-        for (Map.Entry<String, String> entry : urlBySection.entrySet()) {
+        Iterator<Map.Entry<String, List<ImageResult>>> iterator = imagesBySection.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<String, List<ImageResult>> entry = iterator.next();
             String section = entry.getKey();
-            if (!section.isEmpty()
-                    && (current.contains(section) || section.contains(current))) {
+            if (!section.isEmpty() && (current.contains(section) || section.contains(current))) {
+                iterator.remove();
                 return entry.getValue();
             }
         }

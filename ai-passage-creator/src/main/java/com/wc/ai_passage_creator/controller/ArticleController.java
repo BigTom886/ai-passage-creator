@@ -29,16 +29,17 @@ import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.exception.ThrowUtils;
 import com.wc.ai_passage_creator.model.dto.ArticleQueryRequest;
 import com.wc.ai_passage_creator.model.dto.ArticleState;
+import com.wc.ai_passage_creator.model.dto.ImageRequest;
 import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
 import com.wc.ai_passage_creator.model.vo.ArticleFullVO;
 import com.wc.ai_passage_creator.model.vo.ArticleVO;
-import com.wc.ai_passage_creator.service.ArticlePdfService;
 import com.wc.ai_passage_creator.service.ArticleService;
 import com.wc.ai_passage_creator.service.ImageService;
 import com.wc.ai_passage_creator.service.SseEmitterManager;
-import com.wc.ai_passage_creator.service.impl.UserService;
+import com.wc.ai_passage_creator.service.UserService;
+import com.wc.ai_passage_creator.service.impl.ArticlePdfService;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
@@ -131,8 +132,8 @@ public class ArticleController {
     @Operation(summary = "配图链路自测：搜索并返回图片地址")
     @GetMapping("/image-test")
     public BaseResponse<String> imageTest(@RequestParam String keywords) {
-        String imageUrl = imageService.searchImage(keywords);
-        
+        String imageUrl = imageService.getImageUrl(
+                ImageRequest.builder().keywords(keywords).build());
         return ResultUtils.success(imageUrl);
     }
 

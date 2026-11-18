@@ -12,7 +12,7 @@ import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
-import com.wc.ai_passage_creator.service.impl.UserService;
+import com.wc.ai_passage_creator.service.UserService;
 
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
