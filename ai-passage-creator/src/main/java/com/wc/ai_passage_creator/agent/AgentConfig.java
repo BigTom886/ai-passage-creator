@@ -21,16 +21,16 @@ public class AgentConfig {
             build();
     }
 
-    //大纲生成智能体AI
+
+    // 大纲流式智能体（输出 Markdown，流结束后解析成 POJO）
     @Bean
-    public OutlineAgent outlineAgent(OpenAiChatModel chatModel)
+    public OutlineStreamAgent outlineStreamAgent(OpenAiStreamingChatModel streamingChatModel)
     {
         return AiServices.
-            builder(OutlineAgent.class).
-            chatModel(chatModel).
+            builder(OutlineStreamAgent.class).
+            streamingChatModel(streamingChatModel).
             build();
     }
-
 
     //  内容生成智能体AI
     @Bean

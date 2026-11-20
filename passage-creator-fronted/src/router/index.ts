@@ -27,8 +27,9 @@ export const routes: RouteRecordRaw[] = [
       },
       {
         path: 'passage/edit',
-        name: '文章生成',
-        component: () => import('@/pages/passage/PassageEditPage.vue'),
+        name: 'AI 文章创作',
+        // 人工确认流程页：标题 → 大纲 → 正文 → 配图，每一步都由用户改完再确认
+        component: () => import('@/pages/passage/ArticleCreateFlowPage.vue'),
         meta: { title: 'AI 文章创作', requiresLogin: true },
       },
       {

@@ -237,6 +237,15 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <a-space>
+              <!-- 人工确认流程进行中的任务：直接回到对应步骤继续改稿 -->
+              <a-button
+                v-if="['PENDING', 'PROCESSING', 'WAITING'].includes(record.status)"
+                type="link"
+                size="small"
+                @click="router.push({ path: '/passage/edit', query: { taskId: record.taskId } })"
+              >
+                继续创作
+              </a-button>
               <a-button type="link" size="small" @click="openDetail(record)">查看</a-button>
               <!-- 点击即交给浏览器下载 PDF，前端不等待、不阻塞 -->
               <a-button

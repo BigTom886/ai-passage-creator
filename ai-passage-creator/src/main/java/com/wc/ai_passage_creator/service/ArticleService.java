@@ -6,6 +6,7 @@ import com.wc.ai_passage_creator.model.dto.ArticleQueryRequest;
 import com.wc.ai_passage_creator.model.dto.ArticleState;
 import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.entity.User;
+import com.wc.ai_passage_creator.model.enums.PipelinePhaseEnum;
 
 /**
  * 文章服务：负责 article 表的读写。
@@ -57,12 +58,31 @@ public interface ArticleService extends IService<Article> {
     void updateResult(Long articleId, ArticleState state);
 
     /**
+     * 生成过程中回写已完成的中间结果（标题 / 大纲 / 正文），
+     * 让「生成中」的详情页能通过轮询看到进度，而不是空白。
+     *
+     * @param articleId 文章 id
+     * @param state     当前流水线上下文，只写入已生成的字段
+     */
+    void updateProgress(Long articleId, ArticleState state);
+
+    /**
      * 分页查询文章列表
      * @param request 查询请求
      * @param loginUser 登录用户
      * @return 分页结果
      */
     Page<Article> listArticleByPage(ArticleQueryRequest request,User loginUser);
+
+    /**
+     * 服务重启后，把残留的 PENDING / PROCESSING 任务标记为失败。
+     *
+     * <p>流水线跑在进程内的线程池里，重启会直接中断，数据库里的状态会永远停在
+     * “生成中”，导致前端一直轮询。启动时统一清理一次。</p>
+     *
+     * @return 被标记为失败的任务数
+     */
+    int failInterruptedTasks();
 
     /**
      * 删除文章（逻辑删除）。
@@ -84,4 +104,23 @@ public interface ArticleService extends IService<Article> {
      * @return 带配图的 Markdown 全文
      */
     String composeFullContent(Article article);
+
+
+    /**
+     * 只推进阶段（生成开始 / 失败），不动业务字段。
+     */
+    void markPhase(Long articleId, PipelinePhaseEnum phase, String errorMessage);
+
+    /**
+     * 阶段生成结束：一次性写入该阶段产物 + 阶段 + 状态。
+     */
+    void updateStageResult(Long articleId, ArticleState state, PipelinePhaseEnum phase);
+
+    /**
+     * 条件推进：只有当前 phase 等于 expected 才更新，天然防重复点击与并发。
+     *
+     * @return 是否真的更新了（false 表示状态已变化）
+     */
+    boolean advancePhase(Long articleId, PipelinePhaseEnum expected, Article patch);
+
 }

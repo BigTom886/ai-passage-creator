@@ -63,7 +63,13 @@ public enum SseMessageTypeEnum {
     /**
      * 错误
      */
-    ERROR("ERROR", "错误");
+    ERROR("ERROR", "错误"),
+
+    /**
+     * 阶段完成，等待人工确认（payload: {"phase":"WAIT_TITLE"}）
+     * 前端收到后必须主动 close，否则 EventSource 会自动重连
+     */
+    STAGE_DONE("STAGE_DONE", "阶段完成，等待人工确认");
 
     /**
      * 消息类型值
@@ -74,6 +80,10 @@ public enum SseMessageTypeEnum {
      * 消息类型描述
      */
     private final String description;
+
+
+    
+
 
     SseMessageTypeEnum(String value, String description) {
         this.value = value;

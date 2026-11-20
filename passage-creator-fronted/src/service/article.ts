@@ -1,12 +1,20 @@
 import { request, unwrap } from './http'
 import type { PageResult } from '@/types/common'
-import type { ArticleFullVO, ArticleId, ArticlePageQuery, ArticleVO } from '@/types/article'
+import type { ArticleFullVO, ArticleId, ArticlePageQuery, ArticleStyleOption, ArticleVO } from '@/types/article'
 
 /** 发起文章生成，返回 taskId */
-export function generateArticle(topic: string) {
+export function generateArticle(topic: string, style?: string, imageSources?: string[]) {
   return unwrap<string>(
-    request.post('/article/generate', undefined, { params: { topic } }),
+    request.post('/article/generate', undefined, {
+      // 后端按逗号分隔解析配图方式
+      params: { topic, style, imageSources: imageSources?.length ? imageSources.join(',') : undefined },
+    }),
   )
+}
+
+/** 获取可选的文章风格 */
+export function listArticleStyles() {
+  return unwrap<ArticleStyleOption[]>(request.get('/article/styles'))
 }
 
 /** 按 taskId 查询文章详情 */
@@ -44,6 +52,39 @@ export function getArticlePdfUrl(taskId: string): string {
 /** 删除文章（普通用户只能删自己的） */
 export function deleteArticle(id: ArticleId) {
   return unwrap<boolean>(request.post('/article/delete', { id }))
+}
+
+/**
+ * 以下三个接口是人工确认检查点：
+ * 后端先校验任务是否停在对应阶段，再用条件更新推进，
+ * 重复点击或并发请求只会成功一次。
+ */
+
+/** 确认标题（可用用户修改后的内容），后端随即生成大纲 */
+export function confirmTitle(
+  taskId: string,
+  payload: { mainTitle: string; subTitle?: string },
+) {
+  return unwrap<ArticleVO>(
+    request.post(`/article/${encodeURIComponent(taskId)}/title/confirm`, payload),
+  )
+}
+
+/** 确认大纲（可用用户修改后的内容），后端随即生成正文 */
+export function confirmOutline(
+  taskId: string,
+  sections: Array<{ title: string; points: string[] }>,
+) {
+  return unwrap<ArticleVO>(
+    request.post(`/article/${encodeURIComponent(taskId)}/outline/confirm`, { sections }),
+  )
+}
+
+/** 确认正文（可用用户修改后的内容），后端随即生成配图 */
+export function confirmContent(taskId: string, content: string) {
+  return unwrap<ArticleVO>(
+    request.post(`/article/${encodeURIComponent(taskId)}/content/confirm`, { content }),
+  )
 }
 
 export interface ArticleStreamHandlers {

@@ -2,8 +2,10 @@
   import { computed } from 'vue'
   import { renderMarkdown } from '@/utils/markdown'
 
-  const props = withDefaults(defineProps<{ content?: string }>(), {
+  const props = withDefaults(defineProps<{ content?: string; fontSize?: string }>(), {
     content: '',
+    // 留空则使用组件默认的 17px
+    fontSize: '',
   })
 
   const rendered = computed(() => renderMarkdown(props.content))
@@ -11,7 +13,7 @@
 
 <template>
   <!-- eslint-disable-next-line vue/no-v-html -->
-  <div class="markdown-body" v-html="rendered"></div>
+  <div class="markdown-body" :style="fontSize ? { fontSize } : undefined" v-html="rendered"></div>
 </template>
 
 <style scoped>
@@ -29,16 +31,17 @@
     color: rgba(0, 0, 0, 0.88);
   }
 
+  /* 标题字号用 em，跟随正文字号缩放：正文字号变小，标题也会一起收敛 */
   .markdown-body :deep(h1) {
-    font-size: 26px;
+    font-size: 1.5em;
   }
 
   .markdown-body :deep(h2) {
-    font-size: 23px;
+    font-size: 1.3em;
   }
 
   .markdown-body :deep(h3) {
-    font-size: 20px;
+    font-size: 1.12em;
   }
 
   .markdown-body :deep(p) {

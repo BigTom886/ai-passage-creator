@@ -36,6 +36,8 @@ export interface ArticleVO {
   taskId: string
   userId: ArticleId
   topic: string
+  /** tech / emotional / educational / humorous */
+  style?: string
   mainTitle?: string
   subTitle?: string
   outline?: ArticleOutlineItem[]
@@ -43,10 +45,22 @@ export interface ArticleVO {
   fullContent?: string
   coverImage?: string
   images?: ArticleImageItem[]
+  /**
+   * 流水线阶段（人工介入流程）：
+   * TITLE_GENERATING / WAIT_TITLE / OUTLINE_GENERATING / WAIT_OUTLINE /
+   * CONTENT_GENERATING / WAIT_CONTENT / IMAGE_GENERATING / COMPLETED / FAILED
+   */
+  phase?: string
   status: string
   errorMessage?: string
   createTime?: string
   completedTime?: string
+}
+
+/** 可选的文章风格（GET /article/styles） */
+export interface ArticleStyleOption {
+  value: string
+  text: string
 }
 
 /** 完整文章（GET /article/{taskId}/full，正文与配图按需合成） */

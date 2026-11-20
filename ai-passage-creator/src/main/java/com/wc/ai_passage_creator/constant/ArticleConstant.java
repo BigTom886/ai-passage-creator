@@ -17,6 +17,11 @@ public interface ArticleConstant {
      */
     long CONTENT_STREAM_TIMEOUT_MS = 10 * 60 * 1000L;
 
+    /**
+     * 大纲流式生成超时（毫秒）：3分钟
+     */
+    long OUTLINE_STREAM_TIMEOUT_MS = 3 * 60 * 1000L;
+
     // region Pexels 相关常量
     
     /**

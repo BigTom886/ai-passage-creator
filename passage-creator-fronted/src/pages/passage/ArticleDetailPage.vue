@@ -13,17 +13,35 @@
   const taskId = computed(() => String(route.params.taskId ?? ''))
   const article = ref<ArticleVO | null>(null)
   const loading = ref(false)
+  /** 轮询超时（生成可能已中断） */
+  const stalled = ref(false)
+
+  /** 轮询间隔与最长等待时间 */
+  const POLL_INTERVAL_MS = 4000
+  const MAX_POLL_MS = 20 * 60 * 1000
 
   let timer: ReturnType<typeof setInterval> | null = null
+  let pollStartedAt = 0
+  /** 防止上一次请求未返回时重复发起 */
+  let inFlight = false
 
   const generating = computed(
     () => article.value?.status === 'PENDING' || article.value?.status === 'PROCESSING',
   )
 
+  /** 停在人工确认检查点：不需要轮询，引导用户回去改稿 */
+  const waiting = computed(() => article.value?.status === 'WAITING')
+
+  /** 生成中是否已经有可展示的中间结果（标题 / 大纲 / 正文） */
+  const hasPartial = computed(() =>
+    Boolean(article.value?.mainTitle || article.value?.outline?.length || article.value?.content),
+  )
+
   async function load(showLoading = false) {
-    if (!taskId.value) {
+    if (!taskId.value || inFlight) {
       return
     }
+    inFlight = true
     if (showLoading) {
       loading.value = true
     }
@@ -37,6 +55,7 @@
         message.error(error instanceof Error ? error.message : '文章加载失败')
       }
     } finally {
+      inFlight = false
       if (showLoading) {
         loading.value = false
       }
@@ -48,13 +67,37 @@
     if (timer) {
       return
     }
-    timer = setInterval(() => load(), 4000)
+    stalled.value = false
+    pollStartedAt = Date.now()
+    timer = setInterval(() => {
+      // 超过最长等待时间就停止，避免后端任务中断时无限请求
+      if (Date.now() - pollStartedAt > MAX_POLL_MS) {
+        stopPolling()
+        stalled.value = true
+        return
+      }
+      // 页面在后台时不轮询，回到前台会立即补一次
+      if (document.hidden) {
+        return
+      }
+      load()
+    }, POLL_INTERVAL_MS)
   }
 
   function stopPolling() {
     if (timer) {
       clearInterval(timer)
       timer = null
+    }
+  }
+
+  /** 从后台切回前台时立即刷新一次 */
+  function handleVisibilityChange() {
+    if (!document.hidden && generating.value) {
+      load()
+      if (!timer) {
+        startPolling()
+      }
     }
   }
 
@@ -89,11 +132,17 @@
     }
   }
 
-  onMounted(refresh)
+  onMounted(() => {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    refresh()
+  })
   // 同一个路由记录下 taskId 变化时（例如从一篇详情直接跳到另一篇）也要重新加载
   watch(taskId, refresh)
 
-  onBeforeUnmount(stopPolling)
+  onBeforeUnmount(() => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+    stopPolling()
+  })
 </script>
 
 <template>
@@ -120,18 +169,53 @@
       </template>
 
       <a-alert
-        v-if="generating"
+        v-if="generating && !stalled"
         type="info"
         show-icon
         :message="`任务${articleStatusMeta(article?.status).text}，页面每 4 秒自动刷新`"
         class="alert"
       />
 
+      <a-alert
+        v-if="waiting"
+        type="warning"
+        show-icon
+        message="文章正在等待你确认，确认后才会继续生成下一步"
+        class="alert"
+      >
+        <template #action>
+          <a-button
+            size="small"
+            type="primary"
+            @click="router.push({ path: '/passage/edit', query: { taskId } })"
+          >
+            继续创作
+          </a-button>
+        </template>
+      </a-alert>
+
+      <a-alert
+        v-if="stalled"
+        type="warning"
+        show-icon
+        message="生成时间过长，任务可能已中断，请返回列表重新生成"
+        class="alert"
+      />
+
+      <div v-if="generating && !hasPartial" class="generating-panel">
+        <a-spin size="large" />
+        <p class="generating-title">文章正在生成中</p>
+        <p class="generating-desc">
+          标题、大纲、正文会陆续出现在这里，页面每 4 秒自动刷新，完成后自动展示全文
+        </p>
+      </div>
+
       <ArticlePreview
-        v-if="article"
+        v-else-if="article"
         :main-title="article.mainTitle"
         :sub-title="article.subTitle"
         :topic="article.topic"
+        :article-style="article.style"
         :status="article.status"
         :outline="article.outline"
         :images="article.images"
@@ -161,5 +245,27 @@
 
   .alert {
     margin-bottom: 16px;
+  }
+
+  .generating-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 56px 16px;
+    text-align: center;
+  }
+
+  .generating-title {
+    margin: 8px 0 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgba(0, 0, 0, 0.85);
+  }
+
+  .generating-desc {
+    margin: 0;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
   }
 </style>

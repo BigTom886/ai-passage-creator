@@ -1,8 +1,13 @@
 package com.wc.ai_passage_creator.model.dto;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.List;
 
+import com.wc.ai_passage_creator.model.entity.Article;
+
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -24,6 +29,16 @@ public class ArticleState implements Serializable {
      * 选题
      */
     private String topic;
+
+    /**
+     * 文章风格（ArticleStyleEnum.value），为空时按默认风格生成
+     */
+    private String style;
+
+    /**
+     * 本次允许使用的配图方式（ImageMethodEnum.value），为空表示不限制
+     */
+    private List<String> imageSources;
 
     /**
      * 用户ID
@@ -158,7 +173,53 @@ public class ArticleState implements Serializable {
     @NoArgsConstructor
     public static class ImagePlan implements Serializable {
     private List<ImageRequirement> requirements;
-}
+    }
+
+
+    /**
+     * 当前流水线阶段（PipelinePhaseEnum）
+     */
+    private String phase;
+
+        /**
+     * 从数据库记录重建流水线上下文。
+     * 每个阶段都是独立线程任务，不能依赖上一次调用的内存 state。
+     */
+    public static ArticleState from(Article article) {
+        ArticleState state = new ArticleState();
+        state.setTaskId(article.getTaskId());
+        state.setTopic(article.getTopic());
+        state.setStyle(article.getStyle());
+        state.setUserId(article.getUserId());
+        state.setStatus(article.getStatus());
+        state.setPhase(article.getPhase());
+        state.setContent(article.getContent());
+        state.setCoverImage(article.getCoverImage());
+        state.setImageSources(splitImageSources(article.getImageSources()));
+
+        TitleResult title = new TitleResult();
+        title.setMainTitle(article.getMainTitle());
+        title.setSubTitle(article.getSubTitle());
+        state.setTitle(title);
+
+        if (StrUtil.isNotBlank(article.getOutline())) {
+            state.setOutline(JSONUtil.toBean(article.getOutline(), OutlineResult.class));
+        }
+        if (StrUtil.isNotBlank(article.getImages())) {
+            state.setImageResults(JSONUtil.toList(article.getImages(), ImageResult.class));
+        }
+        return state;
+    }
+
+    private static List<String> splitImageSources(String value) {
+        if (StrUtil.isBlank(value)) {
+            return List.of();
+        }
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isEmpty())
+                .toList();
+    }
 
 
 }

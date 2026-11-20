@@ -12,8 +12,9 @@ import dev.langchain4j.service.V;
 public interface ContentStreamAgent {
 
     @SystemMessage(fromResource = "prompt/agent3_content_prompt.txt")
-    @UserMessage("主标题：{{mainTitle}}，副标题：{{subTitle}}，大纲：{{outline}}")
+    @UserMessage("主标题：{{mainTitle}}，副标题：{{subTitle}}，大纲：{{outline}}\n文章风格：{{styleGuide}}")
     TokenStream generateContent(@V("mainTitle") String mainTitle,
                                 @V("subTitle") String subTitle,
-                                @V("outline") String outline);
+                                @V("outline") String outline,
+                                @V("styleGuide") String styleGuide);
 }

@@ -48,6 +48,11 @@ public class Article implements Serializable {
     private String topic;
 
     /**
+     * 文章风格：tech / emotional / educational / humorous
+     */
+    private String style;
+
+    /**
      * 主标题
      */
     private String mainTitle;
@@ -112,6 +117,16 @@ public class Article implements Serializable {
      */
     @Column(isLogicDelete = true)
     private Integer isDelete;
+
+    /**
+     * 流水线阶段，取值见 PipelinePhaseEnum
+     */
+    private String phase;
+
+    /**
+     * 配图方式（逗号分隔）：配图要等用户确认正文后才执行，必须持久化
+     */
+    private String imageSources;
 
 }
 

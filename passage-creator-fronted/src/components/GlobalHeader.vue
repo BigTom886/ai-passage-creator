@@ -1,7 +1,13 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { DownOutlined } from '@ant-design/icons-vue'
+  import {
+    DownOutlined,
+    EditOutlined,
+    HistoryOutlined,
+    HomeOutlined,
+    SettingOutlined,
+  } from '@ant-design/icons-vue'
   import { useUserStore } from '@/stores/user'
 
   const route = useRoute()
@@ -11,17 +17,21 @@
   /** 导航菜单：用户管理仅管理员可见 */
   const menuItems = computed(() => {
     const items = [
-      { key: '/', label: '主页' },
-      { key: '/passage', label: 'AI 创作' },
+      { key: '/', label: '首页', icon: HomeOutlined },
+      { key: '/passage/edit', label: '创作', icon: EditOutlined },
+      { key: '/passage', label: '历史', icon: HistoryOutlined },
     ]
     if (userStore.isAdmin) {
-      items.push({ key: '/admin/userManage', label: '用户管理' })
+      items.push({ key: '/admin/userManage', label: '管理', icon: SettingOutlined })
     }
     return items
   })
 
-  /** 高亮当前所在菜单：/passage/detail 等子页面也归到「AI 创作」 */
+  /** 高亮当前所在菜单：详情 / 完整文章等子页面归到「历史」 */
   const selectedKeys = computed(() => {
+    if (route.path === '/passage/edit') {
+      return ['/passage/edit']
+    }
     if (route.path.startsWith('/passage')) {
       return ['/passage']
     }
@@ -42,29 +52,28 @@
 
 <template>
   <a-layout-header class="global-header">
-    <div class="header-left">
-      <router-link to="/" class="logo">
-        <span class="logo-icon">✍️</span>
-        <span class="logo-text">AI 段落创作</span>
-      </router-link>
+    <router-link to="/" class="logo">
+      <span class="logo-icon">✍️</span>
+      <span class="logo-text">AI 文章创作器</span>
+    </router-link>
 
-      <a-menu
-        mode="horizontal"
-        :selected-keys="selectedKeys"
-        class="header-menu"
-        @click="handleMenuClick"
-      >
-        <a-menu-item v-for="item in menuItems" :key="item.key">
-          {{ item.label }}
-        </a-menu-item>
-      </a-menu>
-    </div>
+    <a-menu
+      mode="horizontal"
+      :selected-keys="selectedKeys"
+      class="header-menu"
+      @click="handleMenuClick"
+    >
+      <a-menu-item v-for="item in menuItems" :key="item.key">
+        <component :is="item.icon" class="menu-icon" />
+        {{ item.label }}
+      </a-menu-item>
+    </a-menu>
 
     <div class="header-right">
       <template v-if="userStore.isLogin">
         <a-dropdown>
           <span class="user-trigger">
-            <a-avatar :size="28" style="background-color: #1677ff">
+            <a-avatar :size="28" style="background-color: #52c41a">
               {{ userStore.displayName.charAt(0) }}
             </a-avatar>
             <span class="user-name">{{ userStore.displayName }}</span>
@@ -90,38 +99,76 @@
   .global-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    padding: 0 24px;
+    gap: 24px;
+    height: 64px;
+    padding: 0 32px;
     background: #fff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    border-bottom: 1px solid #f0f0f0;
+    box-shadow: none;
     position: sticky;
     top: 0;
     z-index: 10;
   }
 
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 32px;
-    height: 100%;
-  }
-
   .logo {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 18px;
+    font-size: 17px;
     font-weight: 600;
     color: rgba(0, 0, 0, 0.88);
     white-space: nowrap;
   }
 
+  .logo:hover {
+    color: #52c41a;
+  }
+
+  .logo-icon {
+    font-size: 18px;
+  }
+
   .header-menu {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 64px;
+    line-height: 64px;
     border-bottom: none;
-    line-height: 62px;
+    background: transparent;
+  }
+
+  /* 去掉 antd 横向菜单默认的底部指示条，改用浅绿胶囊高亮 */
+  .header-menu :deep(.ant-menu-item::after) {
+    display: none;
+  }
+
+  /* 限制高度，避免选中态的浅绿背景溢出白色导航栏 */
+  .header-menu :deep(.ant-menu-item) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    margin: 0 4px;
+    padding: 0 14px;
+    line-height: 34px;
+    border-radius: 8px;
+    color: rgba(0, 0, 0, 0.65);
+  }
+
+  .header-menu :deep(.ant-menu-item-selected) {
+    color: #52c41a;
+    background: #f6ffed;
+  }
+
+  .menu-icon {
+    font-size: 14px;
   }
 
   .header-right {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 12px;

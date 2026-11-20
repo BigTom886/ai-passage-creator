@@ -1,5 +1,4 @@
 <script setup lang="ts">
-  import { computed } from 'vue'
   import { BulbOutlined, CrownOutlined, StarOutlined } from '@ant-design/icons-vue'
   import { HOT_TOPICS, WRITING_TIPS } from '@/constants/article'
 
@@ -14,14 +13,6 @@
     /** 点击热门选题，把选题回填到输入框 */
     (e: 'select-topic', topic: string): void
   }>()
-
-  const quotaPercent = computed(() => {
-    if (props.quotaTotal <= 0) {
-      return 0
-    }
-    const percent = Math.round((props.quotaRemaining / props.quotaTotal) * 100)
-    return Math.min(100, Math.max(0, percent))
-  })
 </script>
 
 <template>
@@ -31,13 +22,9 @@
         <CrownOutlined class="panel-icon" />
         <span>创作配额</span>
       </div>
-      <div class="quota-value">
-        <span class="quota-number">{{ quotaRemaining }}</span>
-        <span class="quota-unit">次</span>
-        <span class="quota-label">剩余可用</span>
-      </div>
-      <div class="quota-bar">
-        <div class="quota-bar-inner" :style="{ width: `${quotaPercent}%` }" />
+      <div class="quota-row">
+        <span class="quota-badge">剩余 {{ props.quotaRemaining }} 次</span>
+        <span class="quota-total">共 {{ props.quotaTotal }} 次</span>
       </div>
     </a-card>
 
@@ -67,8 +54,10 @@
       <ul class="tip-list">
         <li v-for="(tip, index) in WRITING_TIPS" :key="tip.title" class="tip-item">
           <span class="tip-index">{{ index + 1 }}</span>
-          <span class="tip-title">{{ tip.title }}</span>
-          <span class="tip-desc">{{ tip.desc }}</span>
+          <span class="tip-body">
+            <span class="tip-title">{{ tip.title }}</span>
+            <span class="tip-desc">{{ tip.desc }}</span>
+          </span>
         </li>
       </ul>
     </a-card>
@@ -77,20 +66,19 @@
 
 <style scoped>
   .insights {
-    display: grid;
-    grid-template-columns: 220px minmax(0, 1.15fr) minmax(0, 1fr);
-    align-items: stretch;
+    display: flex;
+    flex-direction: column;
     gap: 16px;
   }
 
   .panel {
-    height: 100%;
     border: 1px solid #f0f0f0;
-    border-radius: 10px;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
   }
 
-  .quota-panel {
-    background: linear-gradient(180deg, #f7f9fc 0%, #ffffff 100%);
+  .panel :deep(.ant-card-body) {
+    padding: 16px;
   }
 
   .panel-title {
@@ -103,60 +91,44 @@
   }
 
   .panel-icon {
-    color: rgba(0, 0, 0, 0.75);
+    color: rgba(0, 0, 0, 0.7);
   }
 
-  .quota-value {
+  .quota-row {
     display: flex;
-    align-items: baseline;
-    gap: 4px;
+    align-items: center;
+    gap: 10px;
     margin-top: 14px;
   }
 
-  .quota-number {
-    font-size: 32px;
+  .quota-badge {
+    padding: 4px 12px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 1;
-    color: #fa8c16;
+    color: #ad6800;
+    background: #fffbe6;
+    border-radius: 14px;
   }
 
-  .quota-unit {
-    font-size: 13px;
-    color: rgba(0, 0, 0, 0.45);
-  }
-
-  .quota-label {
-    margin-left: auto;
+  .quota-total {
     font-size: 12px;
     color: rgba(0, 0, 0, 0.45);
   }
 
-  .quota-bar {
-    margin-top: 12px;
-    height: 6px;
-    border-radius: 3px;
-    background: #f0f0f0;
-    overflow: hidden;
-  }
-
-  .quota-bar-inner {
-    height: 100%;
-    border-radius: 3px;
-    background: #52c41a;
-    transition: width 0.3s;
-  }
-
   .topic-list {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 8px;
     margin-top: 12px;
   }
 
   .topic-chip {
-    padding: 5px 12px;
-    font-size: 13px;
-    color: rgba(0, 0, 0, 0.75);
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.7);
+    text-align: left;
     background: #fafafa;
     border: 1px solid #f0f0f0;
     border-radius: 8px;
@@ -181,10 +153,8 @@
 
   .tip-item {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    line-height: 1.4;
+    align-items: flex-start;
+    gap: 10px;
   }
 
   .tip-index {
@@ -192,8 +162,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
     font-size: 12px;
     font-weight: 600;
     color: #fff;
@@ -201,39 +172,22 @@
     border-radius: 50%;
   }
 
+  .tip-body {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
   .tip-title {
-    flex: none;
+    font-size: 13px;
     font-weight: 600;
-    color: rgba(0, 0, 0, 0.88);
+    color: rgba(0, 0, 0, 0.85);
   }
 
   .tip-desc {
-    min-width: 0;
-    overflow: hidden;
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.5;
     color: rgba(0, 0, 0, 0.45);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  @media (max-width: 992px) {
-    .insights {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    }
-
-    .topics-panel {
-      grid-column: span 2;
-      order: -1;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .insights {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    .topics-panel {
-      grid-column: auto;
-    }
   }
 </style>

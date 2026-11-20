@@ -9,8 +9,9 @@ import dev.langchain4j.service.V;
 public interface TitleAgent
 {
     @SystemMessage(fromResource = "prompt/agent1_title_prompt.txt")
-    @UserMessage("选题：{{topic}}")
-    ArticleState.TitleResult generateTitle(@V("topic") String topic);
+    @UserMessage("选题：{{topic}}\n文章风格：{{styleGuide}}")
+    ArticleState.TitleResult generateTitle(@V("topic") String topic,
+                                           @V("styleGuide") String styleGuide);
 }
 
 /**

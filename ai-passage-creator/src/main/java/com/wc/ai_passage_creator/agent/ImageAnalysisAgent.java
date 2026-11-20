@@ -11,6 +11,11 @@ public interface ImageAnalysisAgent {
     @UserMessage("""
                  主标题：{{mainTitle}} 
                  正文：{{content}}
+                 文章风格：{{styleGuide}}
+                 可用配图方式：{{imageSourceGuide}}
                  """)
-    ArticleState.ImagePlan analyzeImages(@V("mainTitle") String mainTitle, @V("content") String content);
+    ArticleState.ImagePlan analyzeImages(@V("mainTitle") String mainTitle,
+                                         @V("content") String content,
+                                         @V("styleGuide") String styleGuide,
+                                         @V("imageSourceGuide") String imageSourceGuide);
 }

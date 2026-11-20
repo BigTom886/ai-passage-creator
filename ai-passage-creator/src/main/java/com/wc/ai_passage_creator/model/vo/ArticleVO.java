@@ -41,6 +41,11 @@ public class ArticleVO implements Serializable {
     private String topic;
 
     /**
+     * 文章风格：tech / emotional / educational / humorous
+     */
+    private String style;
+
+    /**
      * 用户补充描述（当前未使用，预留）
      */
     private String userDescription;
