@@ -170,6 +170,33 @@
 			<version>4.12.0</version>
 		</dependency>
 
+		<!-- 提供 ObservationRegistry / MeterRegistry -->
+		<dependency>
+		  <groupId>org.springframework.boot</groupId>
+		  <artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		
+		<!-- Micrometer Tracing → OpenTelemetry 桥 -->
+		<dependency>
+		  <groupId>io.micrometer</groupId>
+		  <artifactId>micrometer-tracing-bridge-otel</artifactId>
+		</dependency>
+		
+		<!-- OTLP/HTTP 导出器（版本由 Spring Boot BOM 管理，不写 version） -->
+		<dependency>
+		  <groupId>io.opentelemetry</groupId>
+		  <artifactId>opentelemetry-exporter-otlp</artifactId>
+		</dependency>
+		
+		<!-- 官方埋点模块：与 langchain4j-open-ai-spring-boot-starter 同属 beta 线，
+		     1.23.x 只有 beta33 一个版本，没有 1.23.0 正式版 -->
+		<dependency>
+		  <groupId>dev.langchain4j</groupId>
+		  <artifactId>langchain4j-observation</artifactId>
+		  <version>1.23.0-beta33</version>
+		</dependency>
+
+
 
 	</dependencies>
 

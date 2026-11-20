@@ -123,3 +123,30 @@ article:
     # 注意 TTC 字体集（msyh.ttc / simsun.ttc）无法被 PDF 渲染器直接加载
     font-path: ${ARTICLE_PDF_FONT_PATH:}
 
+# ===== 观测噪声过滤：命中的 URI 不生成 trace，也不产生 http.server.requests 指标 =====
+observability:
+  tracing:
+    # 逗号分隔，支持 Ant 通配符；注意 SSE 长连接（/article/stream/**）不要放进来
+    ignore-uris: ${OBSERVABILITY_IGNORE_URIS:/health,/actuator/**,/user/get/login}
+
+# ===== LLM 可观测性：标准 OTel → Langfuse（OTLP/HTTP）=====
+management:
+  tracing:
+    sampling:
+      # 必须显式设为 1.0：Spring Boot 默认 0.1，只采 10%，很容易误判成"没上报"
+      probability: 1.0
+  otlp:
+    tracing:
+      # Spring Boot 3.5 的准确属性名（已核对配置元数据）
+      export:
+        enabled: true
+      # 必须写全路径，Spring Boot 不会自动补 /v1/traces
+      # 区域：EU cloud.langfuse.com / US us.cloud.langfuse.com / JP jp.cloud.langfuse.com
+      endpoint: ${LANGFUSE_OTLP_ENDPOINT:https://cloud.langfuse.com/api/public/otel/v1/traces}
+      headers:
+        # 在 application-local.yml 里配置 langfuse.auth = Basic base64(pk:sk)
+        # 也可以用环境变量 LANGFUSE_AUTH 覆盖
+        Authorization: ${LANGFUSE_AUTH:${langfuse.auth:}}
+        # 不带这个 header，Langfuse 的数据可能延迟 10 分钟才可见
+        x-langfuse-ingestion-version: "4"
+

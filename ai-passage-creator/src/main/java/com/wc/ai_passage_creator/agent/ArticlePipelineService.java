@@ -187,7 +187,10 @@ public class ArticlePipelineService
             state.setCurrentStep("TITLE");
             sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成标题");
 
-            TitleResult title = titleAgent.generateTitle(state.getTopic(), styleGuide);
+            // 包一层可观测性作用域：这一阶段内产生的 span 都会带上 sessionId = taskId
+            TitleResult title = LangfuseSession.run(taskId, article.getUserId(),
+                    PipelinePhaseEnum.TITLE_GENERATING.name(), "文章创作 · 生成标题",
+                    () -> titleAgent.generateTitle(state.getTopic(), styleGuide));
             state.setTitle(title);
 
             articleService.updateStageResult(articleId, state, PipelinePhaseEnum.WAIT_TITLE);
@@ -214,10 +217,13 @@ public class ArticlePipelineService
         try
         {
             String styleGuide = ArticleStyleEnum.resolve(state.getStyle()).getPromptGuide();
-            state.setCurrentStep("OUTLINE");
-            sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成大纲");
-
-            OutlineResult outline = streamOutline(state, state.getTitle(), styleGuide);
+            OutlineResult outline = LangfuseSession.run(taskId, article.getUserId(),
+                    PipelinePhaseEnum.OUTLINE_GENERATING.name(), "文章创作 · 生成大纲",
+                    () -> {
+                        state.setCurrentStep("OUTLINE");
+                        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成大纲");
+                        return streamOutline(state, state.getTitle(), styleGuide);
+                    });
             state.setOutline(outline);
 
             articleService.updateStageResult(articleId, state, PipelinePhaseEnum.WAIT_OUTLINE);
@@ -244,10 +250,13 @@ public class ArticlePipelineService
         try
         {
             String styleGuide = ArticleStyleEnum.resolve(state.getStyle()).getPromptGuide();
-            state.setCurrentStep("CONTENT");
-            sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成正文");
-
-            String content = streamContent(state, styleGuide);
+            String content = LangfuseSession.run(taskId, article.getUserId(),
+                    PipelinePhaseEnum.CONTENT_GENERATING.name(), "文章创作 · 生成正文",
+                    () -> {
+                        state.setCurrentStep("CONTENT");
+                        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成正文");
+                        return streamContent(state, styleGuide);
+                    });
             state.setContent(content);
 
             articleService.updateStageResult(articleId, state, PipelinePhaseEnum.WAIT_CONTENT);
@@ -276,19 +285,25 @@ public class ArticlePipelineService
             String styleGuide = ArticleStyleEnum.resolve(state.getStyle()).getPromptGuide();
             String imageSourceGuide = imageSourceGuide(state);
 
-            // 配图分析基于「用户确认后的正文」，所以章节标题天然一致
-            state.setCurrentStep("IMAGE_PLAN");
-            sendText(taskId, SseMessageTypeEnum.STEP_START, "正在分析配图需求");
-            ImagePlan imagePlan = imageAnalysisAgent.analyzeImages(state.getTitle().getMainTitle(), state.getContent(),
-                    styleGuide, imageSourceGuide);
-            List<ImageRequirement> requirements = imagePlan.getRequirements() == null ? List.of()
-                    : imagePlan.getRequirements();
-            state.setImageRequirements(requirements);
-            sendJson(taskId, SseMessageTypeEnum.AGENT4_COMPLETE, requirements);
+            LangfuseSession.run(taskId, article.getUserId(),
+                    PipelinePhaseEnum.IMAGE_GENERATING.name(), "文章创作 · 生成配图",
+                    () -> {
+                        // 配图分析基于「用户确认后的正文」，所以章节标题天然一致
+                        state.setCurrentStep("IMAGE_PLAN");
+                        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在分析配图需求");
+                        ImagePlan imagePlan = imageAnalysisAgent.analyzeImages(state.getTitle().getMainTitle(),
+                                state.getContent(), styleGuide, imageSourceGuide);
+                        List<ImageRequirement> requirements = imagePlan.getRequirements() == null ? List.of()
+                                : imagePlan.getRequirements();
+                        state.setImageRequirements(requirements);
+                        sendJson(taskId, SseMessageTypeEnum.AGENT4_COMPLETE, requirements);
 
-            state.setCurrentStep("IMAGE");
-            sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成配图");
-            imageAgentService.agent5GenerateImages(state, message -> sseEmitterManager.send(taskId, message));
+                        state.setCurrentStep("IMAGE");
+                        sendText(taskId, SseMessageTypeEnum.STEP_START, "正在生成配图");
+                        imageAgentService.agent5GenerateImages(state,
+                                message -> sseEmitterManager.send(taskId, message));
+                        return state;
+                    });
 
             List<ImageResult> images = state.getImageResults() == null ? List.of() : state.getImageResults();
             Map<String, Object> imageSummary = new HashMap<>();
