@@ -1,4 +1,10 @@
 declare namespace API {
+  type ArticleFullVO = {
+    mainTitle?: string;
+    subTitle?: string;
+    fullContent?: string;
+  };
+
   type ArticleQueryRequest = {
     pageNum?: number;
     pageSize?: number;
@@ -6,6 +12,7 @@ declare namespace API {
     sortOrder?: string;
     userId?: number;
     status?: string;
+    searchKey?: string;
   };
 
   type ArticleVO = {
@@ -13,6 +20,7 @@ declare namespace API {
     taskId?: string;
     userId?: number;
     topic?: string;
+    style?: string;
     userDescription?: string;
     mainTitle?: string;
     subTitle?: string;
@@ -29,6 +37,12 @@ declare namespace API {
     completedTime?: string;
   };
 
+  type BaseResponseArticleFullVO = {
+    code?: number;
+    data?: ArticleFullVO;
+    message?: string;
+  };
+
   type BaseResponseArticleVO = {
     code?: number;
     data?: ArticleVO;
@@ -41,9 +55,15 @@ declare namespace API {
     message?: string;
   };
 
-  type BaseResponseImagePlan = {
+  type BaseResponseListMapStringString = {
     code?: number;
-    data?: ImagePlan;
+    data?: Record<string, any>[];
+    message?: string;
+  };
+
+  type BaseResponseListPaymentRecord = {
+    code?: number;
+    data?: PaymentRecord[];
     message?: string;
   };
 
@@ -56,12 +76,6 @@ declare namespace API {
   type BaseResponseLong = {
     code?: number;
     data?: number;
-    message?: string;
-  };
-
-  type BaseResponseOutlineResult = {
-    code?: number;
-    data?: OutlineResult;
     message?: string;
   };
 
@@ -89,19 +103,41 @@ declare namespace API {
     message?: string;
   };
 
-  type contentParams = {
-    topic: string;
+  type confirmContentParams = {
+    taskId: string;
+  };
+
+  type confirmOutlineParams = {
+    taskId: string;
+  };
+
+  type confirmTitleParams = {
+    taskId: string;
+  };
+
+  type ContentConfirmRequest = {
+    content?: string;
   };
 
   type DeleteRequest = {
     id?: number;
   };
 
+  type exportPdfParams = {
+    taskId: string;
+  };
+
   type generateParams = {
     topic: string;
+    style?: string;
+    imageSources?: string;
   };
 
   type getByTaskIdParams = {
+    taskId: string;
+  };
+
+  type getFullArticleParams = {
     taskId: string;
   };
 
@@ -112,21 +148,6 @@ declare namespace API {
     keywords?: string;
     sectionTitle?: string;
     description?: string;
-  };
-
-  type ImagePlan = {
-    requirements?: ImageRequirement[];
-  };
-
-  type imagePlanParams = {
-    topic: string;
-  };
-
-  type ImageRequirement = {
-    position?: number;
-    type?: string;
-    sectionTitle?: string;
-    keywords?: string;
   };
 
   type imageTestParams = {
@@ -142,20 +163,17 @@ declare namespace API {
     userRole?: string;
     createTime?: string;
     updateTime?: string;
+    vipTime?: string;
+  };
+
+  type OutlineConfirmRequest = {
+    sections?: OutlineSection[];
   };
 
   type OutlineItem = {
     section?: number;
     title?: string;
     points?: string[];
-  };
-
-  type outlineParams = {
-    topic: string;
-  };
-
-  type OutlineResult = {
-    sections?: OutlineSection[];
   };
 
   type OutlineSection = {
@@ -181,12 +199,37 @@ declare namespace API {
     optimizeCountQuery?: boolean;
   };
 
+  type PaymentRecord = {
+    id?: number;
+    userId?: number;
+    stripeSessionId?: string;
+    stripePaymentIntentId?: string;
+    amount?: number;
+    currency?: string;
+    status?: string;
+    productType?: string;
+    description?: string;
+    refundTime?: string;
+    refundReason?: string;
+    createTime?: string;
+    updateTime?: string;
+  };
+
+  type refundParams = {
+    reason?: string;
+  };
+
   type SseEmitter = {
     timeout?: number;
   };
 
   type streamParams = {
     taskId: string;
+  };
+
+  type TitleConfirmRequest = {
+    mainTitle?: string;
+    subTitle?: string;
   };
 
   type TitleOption = {
@@ -196,6 +239,7 @@ declare namespace API {
 
   type titleParams = {
     topic: string;
+    style?: string;
   };
 
   type TitleResult = {

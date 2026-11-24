@@ -196,6 +196,14 @@
 		  <version>1.23.0-beta33</version>
 		</dependency>
 
+		<!-- Stripe Java SDK -->
+		<dependency>
+		    <groupId>com.stripe</groupId>
+		    <artifactId>stripe-java</artifactId>
+		    <version>31.2.0</version>
+		</dependency>
+
+
 
 
 	</dependencies>
