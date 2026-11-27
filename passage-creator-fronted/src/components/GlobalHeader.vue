@@ -2,6 +2,7 @@
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import {
+    BarChartOutlined,
     CrownOutlined,
     DownOutlined,
     EditOutlined,
@@ -24,6 +25,7 @@
       { key: '/vip', label: '会员', icon: CrownOutlined },
     ]
     if (userStore.isAdmin) {
+      items.push({ key: '/admin/stats', label: '统计', icon: BarChartOutlined })
       items.push({ key: '/admin/userManage', label: '管理', icon: SettingOutlined })
     }
     return items

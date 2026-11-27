@@ -51,6 +51,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { title: '会员中心', requiresLogin: true },
       },
       {
+        path: 'admin/stats',
+        name: '数据统计',
+        component: () => import('@/pages/admin/StatsPage.vue'),
+        meta: { title: '数据统计', requiresLogin: true },
+      },
+      {
         path: 'admin/userManage',
         name: '用户管理',
         component: () => import('@/pages/admin/UserManagePage.vue'),
