@@ -1,6 +1,13 @@
 import { request, unwrap } from './http'
 import type { PageResult } from '@/types/common'
-import type { ArticleFullVO, ArticleId, ArticlePageQuery, ArticleStyleOption, ArticleVO } from '@/types/article'
+import type {
+  ArticleFullVO,
+  ArticleId,
+  ArticlePageQuery,
+  ArticleQuota,
+  ArticleStyleOption,
+  ArticleVO,
+} from '@/types/article'
 
 /** 发起文章生成，返回 taskId */
 export function generateArticle(topic: string, style?: string, imageSources?: string[]) {
@@ -15,6 +22,11 @@ export function generateArticle(topic: string, style?: string, imageSources?: st
 /** 获取可选的文章风格 */
 export function listArticleStyles() {
   return unwrap<ArticleStyleOption[]>(request.get('/article/styles'))
+}
+
+/** 获取当前用户今日的创作配额（会员不限次数） */
+export function getArticleQuota() {
+  return unwrap<ArticleQuota>(request.get('/article/quota'))
 }
 
 /** 按 taskId 查询文章详情 */

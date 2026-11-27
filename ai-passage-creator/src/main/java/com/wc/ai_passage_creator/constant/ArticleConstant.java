@@ -1,7 +1,12 @@
 package com.wc.ai_passage_creator.constant;
 
 public interface ArticleConstant {
-    
+
+    /**
+     * 非会员每天可发起的文章生成次数上限
+     */
+    int FREE_DAILY_ARTICLE_LIMIT = 10;
+
     /**
      * SSE 连接超时时间（毫秒）：30分钟
      */

@@ -72,14 +72,15 @@ export const CREATION_STEPS = [
 /**
  * 创作页可选的配图方式。
  * NANO_BANANA 暂无实现类，先占位但不可选；PICSUM 仅用于系统降级，不对外开放。
+ * vipOnly 标记会员专享方式：非会员不可选。
  */
 export const IMAGE_METHOD_OPTIONS = [
-  { value: 'PEXELS', label: 'Pexels', disabled: false },
-  { value: 'NANO_BANANA', label: 'Nano Banana', disabled: true },
-  { value: 'MERMAID', label: 'Mermaid', disabled: false },
-  { value: 'ICONIFY', label: 'Iconify', disabled: false },
-  { value: 'EMOJI_PACK', label: '表情包', disabled: false },
-  { value: 'SVG_DIAGRAM', label: 'SVG', disabled: false },
+  { value: 'PEXELS', label: 'Pexels', disabled: false, vipOnly: false },
+  { value: 'NANO_BANANA', label: 'Nano Banana', disabled: true, vipOnly: false },
+  { value: 'MERMAID', label: 'Mermaid', disabled: false, vipOnly: false },
+  { value: 'ICONIFY', label: 'Iconify', disabled: false, vipOnly: false },
+  { value: 'EMOJI_PACK', label: '表情包', disabled: false, vipOnly: true },
+  { value: 'SVG_DIAGRAM', label: 'SVG', disabled: false, vipOnly: true },
 ]
 
 /** 创作页的热门选题，点击后直接填入选题输入框 */
@@ -99,11 +100,5 @@ export const WRITING_TIPS = [
   { title: '数字吸引', desc: '使用具体数据增加说服力' },
 ]
 
-/**
- * 创作配额占位数据。
- * 后端暂未提供配额查询接口，接口就绪后改为从服务端获取。
- */
-export const CREATION_QUOTA = {
-  total: 3,
-  remaining: 1,
-}
+/** 非会员每日创作上限，与后端 ArticleConstant.FREE_DAILY_ARTICLE_LIMIT 保持一致 */
+export const FREE_DAILY_ARTICLE_LIMIT = 10

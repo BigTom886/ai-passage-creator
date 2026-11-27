@@ -7,6 +7,10 @@
     quotaTotal: number
     /** 剩余可用次数 */
     quotaRemaining: number
+    /** 是否不限次数（会员 / 管理员） */
+    unlimited?: boolean
+    /** 配额加载中 */
+    loading?: boolean
   }>()
 
   const emit = defineEmits<{
@@ -19,12 +23,25 @@
   <section class="insights">
     <a-card :bordered="false" class="panel quota-panel">
       <div class="panel-title">
-        <CrownOutlined class="panel-icon" />
+        <CrownOutlined class="panel-icon" :class="{ 'crown-gold': unlimited }" />
         <span>创作配额</span>
+        <router-link v-if="!unlimited && !loading" to="/vip" class="upgrade-link">
+          升级会员
+        </router-link>
       </div>
-      <div class="quota-row">
-        <span class="quota-badge">剩余 {{ props.quotaRemaining }} 次</span>
-        <span class="quota-total">共 {{ props.quotaTotal }} 次</span>
+
+      <div v-if="loading" class="quota-row">
+        <a-spin size="small" />
+      </div>
+      <div v-else-if="unlimited" class="quota-row">
+        <span class="quota-badge unlimited">不限次数</span>
+        <span class="quota-total">会员专属，无限创作</span>
+      </div>
+      <div v-else class="quota-row">
+        <span class="quota-badge" :class="{ exhausted: props.quotaRemaining <= 0 }">
+          {{ props.quotaRemaining > 0 ? `剩余 ${props.quotaRemaining} 次` : '今日已用完' }}
+        </span>
+        <span class="quota-total">每天共 {{ props.quotaTotal }} 次</span>
       </div>
     </a-card>
 
@@ -94,6 +111,17 @@
     color: rgba(0, 0, 0, 0.7);
   }
 
+  .crown-gold {
+    color: #fa8c16;
+  }
+
+  .upgrade-link {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    color: #fa8c16;
+  }
+
   .quota-row {
     display: flex;
     align-items: center;
@@ -108,6 +136,16 @@
     color: #ad6800;
     background: #fffbe6;
     border-radius: 14px;
+  }
+
+  .quota-badge.unlimited {
+    color: #fa8c16;
+    background: #fff7e6;
+  }
+
+  .quota-badge.exhausted {
+    color: #cf1322;
+    background: #fff1f0;
   }
 
   .quota-total {

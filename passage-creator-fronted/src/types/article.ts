@@ -71,6 +71,18 @@ export interface ArticleFullVO {
   fullContent: string
 }
 
+/** 今日创作配额（GET /article/quota） */
+export interface ArticleQuota {
+  /** 是否不限次数（会员 / 管理员） */
+  unlimited: boolean
+  /** 每日上限，会员为空 */
+  limit?: number
+  /** 今日已用次数 */
+  used: number
+  /** 今日剩余次数，会员为空 */
+  remaining?: number
+}
+
 /** 分页查询参数（POST /article/list/page/vo） */
 export interface ArticlePageQuery {
   pageNum?: number

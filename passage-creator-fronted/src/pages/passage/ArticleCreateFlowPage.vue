@@ -2,19 +2,26 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { message } from 'ant-design-vue'
+  import { CrownOutlined } from '@ant-design/icons-vue'
   import MarkdownBody from '@/components/MarkdownBody.vue'
   import TopicInsights from '@/components/TopicInsights.vue'
   import { useArticleStream } from '@/composables/useArticleStream'
-  import { ARTICLE_STYLE_TEXT, CREATION_QUOTA, IMAGE_METHOD_OPTIONS } from '@/constants/article'
+  import {
+    ARTICLE_STYLE_TEXT,
+    FREE_DAILY_ARTICLE_LIMIT,
+    IMAGE_METHOD_OPTIONS,
+  } from '@/constants/article'
   import {
     confirmContent,
     confirmOutline,
     confirmTitle,
     generateArticle,
     getArticleByTaskId,
+    getArticleQuota,
     listArticleStyles,
   } from '@/service/article'
-  import type { ArticleStyleOption, ArticleVO } from '@/types/article'
+  import { useUserStore } from '@/stores/user'
+  import type { ArticleQuota, ArticleStyleOption, ArticleVO } from '@/types/article'
 
   const route = useRoute()
   const router = useRouter()
@@ -26,6 +33,57 @@
   const imageSources = ref<string[]>([])
   const styleOptions = ref<ArticleStyleOption[]>([])
   const submitting = ref(false)
+
+  const userStore = useUserStore()
+
+  /** 今日配额，null 表示尚未加载完成 */
+  const quota = ref<ArticleQuota | null>(null)
+  const quotaLoading = ref(false)
+
+  /** 会员 / 管理员不限次数；配额接口返回前先用本地登录信息兜底 */
+  const unlimited = computed(() => quota.value?.unlimited ?? (userStore.isVip || userStore.isAdmin))
+  const quotaTotal = computed(() => quota.value?.limit ?? FREE_DAILY_ARTICLE_LIMIT)
+  const quotaRemaining = computed(() => quota.value?.remaining ?? FREE_DAILY_ARTICLE_LIMIT)
+  const quotaExhausted = computed(() => !unlimited.value && quotaRemaining.value <= 0)
+
+  /** 配图方式：非会员锁定表情包与 SVG */
+  const imageMethodOptions = computed(() =>
+    IMAGE_METHOD_OPTIONS.map((item) => {
+      const locked = item.vipOnly && !unlimited.value
+      return {
+        ...item,
+        locked,
+        disabled: item.disabled || locked,
+        title: locked
+          ? '会员专享配图方式，升级会员后可用'
+          : item.disabled
+            ? '该配图方式暂未开放'
+            : '',
+      }
+    }),
+  )
+
+  /** 会员状态变化（如支付后刷新）时，清掉已失效的会员专享选择 */
+  watch(unlimited, (canUseAll) => {
+    if (canUseAll) {
+      return
+    }
+    imageSources.value = imageSources.value.filter((value) => {
+      const option = IMAGE_METHOD_OPTIONS.find((item) => item.value === value)
+      return !option?.vipOnly
+    })
+  })
+
+  async function fetchQuota() {
+    quotaLoading.value = true
+    try {
+      quota.value = await getArticleQuota()
+    } catch {
+      // 配额接口异常时保留兜底值，不阻塞创作
+    } finally {
+      quotaLoading.value = false
+    }
+  }
 
   const stream = useArticleStream()
   const {
@@ -210,6 +268,10 @@
       message.warning('请先填写文章选题')
       return
     }
+    if (quotaExhausted.value) {
+      message.warning('今日免费创作额度已用完，升级会员可无限创作')
+      return
+    }
     submitting.value = true
     try {
       const newTaskId = await generateArticle(text, style.value || undefined, imageSources.value)
@@ -218,6 +280,8 @@
       phase.value = 'TITLE_GENERATING'
       // 写进 query，刷新后可以恢复到当前步骤
       router.replace({ path: '/passage/edit', query: { taskId: newTaskId } })
+      // 生成成功即占用一次额度，立即刷新配额展示
+      void fetchQuota()
       await stream.start(newTaskId, handlers)
     } catch (error) {
       message.error(error instanceof Error ? error.message : '发起生成失败')
@@ -345,6 +409,7 @@
   }
 
   onMounted(async () => {
+    void fetchQuota()
     try {
       styleOptions.value = await listArticleStyles()
     } catch {
@@ -433,22 +498,60 @@
         </div>
 
         <div class="field">
-          <div class="field-label">配图方式<span class="hint">（不选表示不限制）</span></div>
+          <div class="field-label">
+            配图方式
+            <span class="hint">
+              {{ unlimited ? '（不选表示不限制）' : '（不选则使用免费配图方式）' }}
+            </span>
+          </div>
           <div class="chips">
             <button
-              v-for="item in IMAGE_METHOD_OPTIONS"
+              v-for="item in imageMethodOptions"
               :key="item.value"
               type="button"
               class="chip"
-              :class="{ selected: imageSources.includes(item.value), disabled: item.disabled }"
+              :class="{
+                selected: imageSources.includes(item.value),
+                disabled: item.disabled,
+                locked: item.locked,
+              }"
               :disabled="item.disabled"
-              :title="item.disabled ? '该配图方式暂未开放' : ''"
+              :title="item.title"
               @click="toggleImageSource(item.value, item.disabled)"
             >
               {{ item.label }}
+              <span v-if="item.locked" class="lock-tag">VIP</span>
             </button>
           </div>
+          <p v-if="!unlimited" class="vip-hint">
+            <CrownOutlined />
+            表情包、SVG 为会员专享，<router-link to="/vip">升级会员</router-link> 解锁全部配图方式
+          </p>
         </div>
+
+        <div class="quota-inline">
+          <template v-if="unlimited">
+            <CrownOutlined class="quota-crown" />
+            会员权益：今日创作不限次数
+          </template>
+          <template v-else>
+            今日剩余 <strong>{{ quotaRemaining }}</strong> / {{ quotaTotal }} 次
+            <router-link to="/vip">升级会员不限次</router-link>
+          </template>
+        </div>
+
+        <a-alert
+          v-if="quotaExhausted"
+          type="warning"
+          show-icon
+          class="quota-alert"
+          message="今日免费额度已用完"
+          description="普通用户每天可创作 10 篇，升级会员后可无限创作。"
+        >
+          <template #action>
+            <a-button size="small" type="primary" @click="router.push('/vip')">升级会员</a-button>
+          </template>
+        </a-alert>
 
         <a-button
           type="primary"
@@ -456,7 +559,7 @@
           block
           class="submit"
           :loading="submitting"
-          :disabled="!topic.trim()"
+          :disabled="!topic.trim() || quotaExhausted"
           @click="handleStart"
         >
           开始创作
@@ -591,8 +694,10 @@
     <!-- 右：配额 / 热门选题 / 爆款技巧 -->
     <aside class="side-panel">
       <TopicInsights
-        :quota-total="CREATION_QUOTA.total"
-        :quota-remaining="CREATION_QUOTA.remaining"
+        :quota-total="quotaTotal"
+        :quota-remaining="quotaRemaining"
+        :unlimited="unlimited"
+        :loading="quotaLoading"
         @select-topic="handleSelectTopic"
       />
     </aside>
@@ -755,6 +860,43 @@
     color: rgba(0, 0, 0, 0.4);
   }
 
+  .vip-hint {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
+  }
+
+  .vip-hint a {
+    color: #fa8c16;
+  }
+
+  .quota-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.65);
+  }
+
+  .quota-inline strong {
+    color: #fa8c16;
+  }
+
+  .quota-inline a {
+    color: #fa8c16;
+  }
+
+  .quota-crown {
+    color: #fa8c16;
+  }
+
+  .quota-alert {
+    margin-top: 4px;
+  }
+
   .chips {
     display: flex;
     flex-wrap: wrap;
@@ -793,6 +935,16 @@
   .chip.disabled:hover {
     color: rgba(0, 0, 0, 0.3);
     border-color: #d9d9d9;
+  }
+
+  .lock-tag {
+    margin-left: 4px;
+    padding: 0 5px;
+    font-size: 10px;
+    line-height: 14px;
+    color: #fa8c16;
+    background: #fff7e6;
+    border-radius: 7px;
   }
 
   .submit {

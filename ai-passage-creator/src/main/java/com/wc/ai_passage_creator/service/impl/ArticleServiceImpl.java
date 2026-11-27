@@ -1,5 +1,6 @@
 package com.wc.ai_passage_creator.service.impl;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -17,6 +18,8 @@ import com.mybatisflex.core.query.QueryColumn;
 import com.mybatisflex.core.query.QueryCondition;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
+import com.wc.ai_passage_creator.constant.ArticleConstant;
+import com.wc.ai_passage_creator.constant.UserConstant;
 import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.exception.ThrowUtils;
 import com.wc.ai_passage_creator.mapper.ArticleMapper;
@@ -27,6 +30,7 @@ import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.PipelinePhaseEnum;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
+import com.wc.ai_passage_creator.model.vo.ArticleQuotaVO;
 import com.wc.ai_passage_creator.service.ArticleService;
 
 import cn.hutool.core.util.StrUtil;
@@ -457,6 +461,34 @@ public class ArticleServiceImpl extends ServiceImpl<ArticleMapper, Article> impl
         QueryWrapper wrapper = QueryWrapper.create().eq("id", articleId).eq("phase", expected.name());
         // 实体里 null 字段会被忽略，只 SET 传进来的值
         return getMapper().updateByQuery(patch, wrapper) > 0;
+    }
+
+    @Override
+    public long countTodayByUserId(Long userId)
+    {
+        if (userId == null)
+        {
+            return 0;
+        }
+        LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
+        // 失败、已删除的任务都计入，避免反复失败或删除文章刷额度
+        return getMapper().countCreatedSinceIncludingDeleted(userId, startOfDay);
+    }
+
+    @Override
+    public ArticleQuotaVO getQuota(User user)
+    {
+        ThrowUtils.throwIf(user == null || user.getId() == null, ErrorCode.NOT_LOGIN_ERROR);
+
+        long used = countTodayByUserId(user.getId());
+        if (UserConstant.isVipOrAdmin(user.getUserRole()))
+        {
+            return ArticleQuotaVO.builder().unlimited(true).used((int) used).build();
+        }
+
+        int limit = ArticleConstant.FREE_DAILY_ARTICLE_LIMIT;
+        int remaining = (int) Math.max(0, limit - used);
+        return ArticleQuotaVO.builder().unlimited(false).limit(limit).used((int) used).remaining(remaining).build();
     }
 
 }

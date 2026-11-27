@@ -7,6 +7,7 @@ import com.wc.ai_passage_creator.model.dto.ArticleState;
 import com.wc.ai_passage_creator.model.entity.Article;
 import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.PipelinePhaseEnum;
+import com.wc.ai_passage_creator.model.vo.ArticleQuotaVO;
 
 /**
  * 文章服务：负责 article 表的读写。
@@ -122,5 +123,21 @@ public interface ArticleService extends IService<Article> {
      * @return 是否真的更新了（false 表示状态已变化）
      */
     boolean advancePhase(Long articleId, PipelinePhaseEnum expected, Article patch);
+
+    /**
+     * 统计用户今天创建的文章任务数（生成失败也算一次，避免反复失败刷额度）。
+     *
+     * @param userId 用户 id
+     * @return 今日已创建的任务数
+     */
+    long countTodayByUserId(Long userId);
+
+    /**
+     * 查询用户的今日创作配额：会员 / 管理员不限次数，普通用户每天固定上限。
+     *
+     * @param user 当前登录用户
+     * @return 配额信息
+     */
+    ArticleQuotaVO getQuota(User user);
 
 }

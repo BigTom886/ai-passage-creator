@@ -1,11 +1,11 @@
 package com.wc.ai_passage_creator.agent;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -15,6 +15,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import com.wc.ai_passage_creator.constant.ArticleConstant;
+import com.wc.ai_passage_creator.constant.UserConstant;
 import com.wc.ai_passage_creator.exception.BusinessException;
 import com.wc.ai_passage_creator.exception.ErrorCode;
 import com.wc.ai_passage_creator.exception.ThrowUtils;
@@ -26,10 +27,12 @@ import com.wc.ai_passage_creator.model.dto.ArticleState.OutlineResult;
 import com.wc.ai_passage_creator.model.dto.ArticleState.OutlineSection;
 import com.wc.ai_passage_creator.model.dto.ArticleState.TitleResult;
 import com.wc.ai_passage_creator.model.entity.Article;
+import com.wc.ai_passage_creator.model.entity.User;
 import com.wc.ai_passage_creator.model.enums.ArticleStyleEnum;
 import com.wc.ai_passage_creator.model.enums.ImageMethodEnum;
 import com.wc.ai_passage_creator.model.enums.PipelinePhaseEnum;
 import com.wc.ai_passage_creator.model.enums.SseMessageTypeEnum;
+import com.wc.ai_passage_creator.model.vo.ArticleQuotaVO;
 import com.wc.ai_passage_creator.service.ArticleService;
 import com.wc.ai_passage_creator.service.SseEmitterManager;
 
@@ -91,24 +94,39 @@ public class ArticlePipelineService
     private static final List<ImageMethodEnum> SELECTABLE_IMAGE_SOURCES = List.of(ImageMethodEnum.PEXELS,
             ImageMethodEnum.MERMAID, ImageMethodEnum.ICONIFY, ImageMethodEnum.EMOJI_PACK, ImageMethodEnum.SVG_DIAGRAM);
 
+    /** 非会员可用的配图方式：表情包与 SVG 示意图为会员专享 */
+    private static final List<ImageMethodEnum> FREE_IMAGE_SOURCES = List.of(ImageMethodEnum.PEXELS,
+            ImageMethodEnum.MERMAID, ImageMethodEnum.ICONIFY);
+
+    /** 会员专享的配图方式 */
+    private static final List<ImageMethodEnum> VIP_ONLY_IMAGE_SOURCES = List.of(ImageMethodEnum.EMOJI_PACK,
+            ImageMethodEnum.SVG_DIAGRAM);
+
     /** 大纲章节数量上限，防止用户粘贴超长内容把模型调用撑爆 */
     private static final int MAX_OUTLINE_SECTIONS = 12;
 
     // ==================== 入口：发起 + 三次人工确认 ====================
 
     /**
-     * 第一步：落库后异步生成标题，结束停在 WAIT_TITLE。
+     * 第一步：校验配额与配图权限后落库，异步生成标题，结束停在 WAIT_TITLE。
      */
-    public String generateArticle(String topic, String style, String imageSources, Long userId)
+    public String generateArticle(String topic, String style, String imageSources, User loginUser)
     {
+        ArticleQuotaVO quota = articleService.getQuota(loginUser);
+        // 普通用户每天限 10 篇；会员 / 管理员不限
+        ThrowUtils.throwIf(!quota.isUnlimited() && quota.getRemaining() != null && quota.getRemaining() <= 0,
+                ErrorCode.OPERATION_ERROR,
+                "今日免费创作额度已用完（" + quota.getLimit() + " 篇），升级会员可无限创作");
+
         ArticleStyleEnum styleEnum = ArticleStyleEnum.resolve(style);
 
         ArticleState articleState = new ArticleState();
         articleState.setTaskId(UUID.randomUUID().toString());
         articleState.setTopic(topic);
         articleState.setStyle(styleEnum.getValue());
-        articleState.setImageSources(parseImageSources(imageSources));
-        articleState.setUserId(userId);
+        // 非会员未指定配图方式时，落库为可用方式列表，保证后续配图阶段也不会越权
+        articleState.setImageSources(parseImageSources(imageSources, quota.isUnlimited()));
+        articleState.setUserId(loginUser.getId());
         articleState.setStatus("PENDING");
         articleState.setPhase(PipelinePhaseEnum.CREATED.name());
 
@@ -295,6 +313,8 @@ public class ArticlePipelineService
                                 state.getContent(), styleGuide, imageSourceGuide);
                         List<ImageRequirement> requirements = imagePlan.getRequirements() == null ? List.of()
                                 : imagePlan.getRequirements();
+                        // 双保险：模型若给出越权的配图方式，改回用户允许的方式
+                        restrictImageMethods(requirements, state.getImageSources());
                         state.setImageRequirements(requirements);
                         sendJson(taskId, SseMessageTypeEnum.AGENT4_COMPLETE, requirements);
 
@@ -570,15 +590,69 @@ public class ArticlePipelineService
         return result;
     }
 
-    private List<String> parseImageSources(String imageSources)
+    /**
+     * 解析并校验用户选择的配图方式。
+     *
+     * <ul>
+     * <li>非会员选择表情包 / SVG 会直接拒绝，避免绕过前端限制；</li>
+     * <li>非会员未选择时，默认落库为免费可用的三种方式，保证配图阶段也受限；</li>
+     * <li>会员未选择时为空，表示不限制。</li>
+     * </ul>
+     */
+    private List<String> parseImageSources(String imageSources, boolean unlimited)
     {
-        if (imageSources == null || imageSources.isBlank())
+        List<ImageMethodEnum> requested = new ArrayList<>();
+        if (StrUtil.isNotBlank(imageSources))
         {
-            return List.of();
+            for (String raw : imageSources.split(","))
+            {
+                ImageMethodEnum method = ImageMethodEnum.getByValue(raw.trim().toUpperCase(Locale.ROOT));
+                if (method != null && SELECTABLE_IMAGE_SOURCES.contains(method))
+                {
+                    requested.add(method);
+                }
+            }
         }
-        return Arrays.stream(imageSources.split(",")).map(String::trim).filter(value -> !value.isEmpty())
-                .map(value -> value.toUpperCase(Locale.ROOT)).map(ImageMethodEnum::getByValue)
-                .filter(SELECTABLE_IMAGE_SOURCES::contains).map(ImageMethodEnum::getValue).distinct().toList();
+
+        if (!unlimited)
+        {
+            boolean vipOnlyRequested = requested.stream().anyMatch(VIP_ONLY_IMAGE_SOURCES::contains);
+            ThrowUtils.throwIf(vipOnlyRequested, ErrorCode.OPERATION_ERROR,
+                    "表情包、SVG 为会员专享配图方式，升级会员后可使用");
+            if (requested.isEmpty())
+            {
+                return FREE_IMAGE_SOURCES.stream().map(ImageMethodEnum::getValue).toList();
+            }
+        }
+
+        return requested.stream().map(ImageMethodEnum::getValue).distinct().toList();
+    }
+
+    /**
+     * 兜底限制配图方式：模型可能不遵守提示词，这里把越权的 imageSource 改成允许的第一种。
+     *
+     * @param requirements   模型给出的配图需求
+     * @param allowedSources 文章落库时允许的配图方式；为空表示不限制
+     */
+    private void restrictImageMethods(List<ImageRequirement> requirements, List<String> allowedSources)
+    {
+        if (requirements == null || requirements.isEmpty() || allowedSources == null || allowedSources.isEmpty())
+        {
+            return;
+        }
+        ImageMethodEnum fallback = allowedSources.stream().map(ImageMethodEnum::getByValue).filter(Objects::nonNull)
+                .findFirst().orElse(ImageMethodEnum.PEXELS);
+
+        for (ImageRequirement requirement : requirements)
+        {
+            String source = requirement.getImageSource();
+            boolean allowed = source != null
+                    && allowedSources.stream().anyMatch(value -> value.equalsIgnoreCase(source));
+            if (!allowed)
+            {
+                requirement.setImageSource(fallback.getValue());
+            }
+        }
     }
 
     private String imageSourceGuide(ArticleState state)

@@ -39,6 +39,7 @@ import com.wc.ai_passage_creator.model.enums.ArticleStyleEnum;
 import com.wc.ai_passage_creator.model.enums.PipelinePhaseEnum;
 import com.wc.ai_passage_creator.model.enums.UserRoleEnum;
 import com.wc.ai_passage_creator.model.vo.ArticleFullVO;
+import com.wc.ai_passage_creator.model.vo.ArticleQuotaVO;
 import com.wc.ai_passage_creator.model.vo.ArticleVO;
 import com.wc.ai_passage_creator.service.ArticleService;
 import com.wc.ai_passage_creator.service.ImageService;
@@ -110,7 +111,7 @@ public class ArticleController
                 return ResultUtils.success(styles);
         }
 
-        @Operation(summary = "生成文章（异步）", description = "style 可选，缺省使用教育风格；imageSources 为逗号分隔的配图方式，缺省表示不限制") @PostMapping("/generate")
+        @Operation(summary = "生成文章（异步）", description = "style 可选，缺省使用教育风格；imageSources 为逗号分隔的配图方式；非会员每天限 10 篇，且不能使用表情包 / SVG 配图") @PostMapping("/generate")
         public BaseResponse<String> generate(@RequestParam String topic, @RequestParam(required = false) String style,
                         @RequestParam(required = false) String imageSources, HttpServletRequest request)
         {
@@ -118,7 +119,14 @@ public class ArticleController
                 ThrowUtils.throwIf(!ArticleStyleEnum.isValid(style), ErrorCode.PARAMS_ERROR, "不支持的文章风格");
                 User loginUser = userService.getLoginUser(request);
                 return ResultUtils.success(
-                                pipelineService.generateArticle(topic, style, imageSources, loginUser.getId()));
+                                pipelineService.generateArticle(topic, style, imageSources, loginUser));
+        }
+
+        @Operation(summary = "查询当前用户今日创作配额", description = "非会员每天 10 篇；会员 / 管理员不限次数") @GetMapping("/quota")
+        public BaseResponse<ArticleQuotaVO> getQuota(HttpServletRequest request)
+        {
+                User loginUser = userService.getLoginUser(request);
+                return ResultUtils.success(articleService.getQuota(loginUser));
         }
 
         @Operation(summary = "分页查询文章列表（VO）", description = "普通用户只能查到自己的文章；管理员可按 userId / status 筛选；searchKey 同时对 topic 和 mainTitle 做模糊匹配") @PostMapping("/list/page/vo")
