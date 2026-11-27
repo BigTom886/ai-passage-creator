@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { getLoginUser, normalizeUserId, userLogin, userLogout } from '@/service/user'
-import { USER_ROLE_ADMIN } from '@/constants/user'
+import { USER_ROLE_ADMIN, USER_ROLE_VIP } from '@/constants/user'
 import type { LoginUser } from '@/types/user'
 
 const STORAGE_KEY = 'ai-passage-creator:user'
@@ -43,6 +43,12 @@ export const useUserStore = defineStore('user', () => {
   /** 是否管理员：决定能否访问 /admin 下的页面 */
   const isAdmin = computed(() => loginUser.value?.userRole === USER_ROLE_ADMIN)
 
+  /** 是否永久会员：决定会员中心的展示形态 */
+  const isVip = computed(() => loginUser.value?.userRole === USER_ROLE_VIP)
+
+  /** 成为会员的时间 */
+  const vipTime = computed(() => loginUser.value?.vipTime)
+
   /** 用户展示名：优先昵称，其次账号 */
   const displayName = computed(() => loginUser.value?.userName || loginUser.value?.userAccount || '')
 
@@ -67,20 +73,26 @@ export const useUserStore = defineStore('user', () => {
     }
   }
 
-  /** 刷新当前登录用户信息（用于会话续期后同步最新资料） */
-  async function refreshLoginUser() {
+  /**
+   * 刷新当前登录用户信息（用于会话续期 / 支付成功后同步最新资料）
+   * @returns 最新的用户信息；接口失败或未登录时返回 null
+   */
+  async function refreshLoginUser(): Promise<LoginUser | null> {
     try {
       const res = await getLoginUser()
       const body = res.data
       if (body.code === 0 && body.data) {
         setUser(body.data)
-      } else if (body.code === 40100) {
+        return body.data
+      }
+      if (body.code === 40100) {
         // 服务端会话已失效，清除本地缓存
         setUser(null)
       }
     } catch {
       // 接口异常时保持现状，避免网络抖动导致误退出
     }
+    return null
   }
 
   function setUser(user: LoginUser | null) {
@@ -88,5 +100,16 @@ export const useUserStore = defineStore('user', () => {
     writeCache(user)
   }
 
-  return { loginUser, isLogin, isAdmin, displayName, login, logout, refreshLoginUser, setUser }
+  return {
+    loginUser,
+    isLogin,
+    isAdmin,
+    isVip,
+    vipTime,
+    displayName,
+    login,
+    logout,
+    refreshLoginUser,
+    setUser,
+  }
 })

@@ -2,6 +2,7 @@
   import { computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import {
+    CrownOutlined,
     DownOutlined,
     EditOutlined,
     HistoryOutlined,
@@ -20,6 +21,7 @@
       { key: '/', label: '首页', icon: HomeOutlined },
       { key: '/passage/edit', label: '创作', icon: EditOutlined },
       { key: '/passage', label: '历史', icon: HistoryOutlined },
+      { key: '/vip', label: '会员', icon: CrownOutlined },
     ]
     if (userStore.isAdmin) {
       items.push({ key: '/admin/userManage', label: '管理', icon: SettingOutlined })
@@ -34,6 +36,9 @@
     }
     if (route.path.startsWith('/passage')) {
       return ['/passage']
+    }
+    if (route.path.startsWith('/vip')) {
+      return ['/vip']
     }
     return [route.path]
   })
@@ -73,15 +78,17 @@
       <template v-if="userStore.isLogin">
         <a-dropdown>
           <span class="user-trigger">
-            <a-avatar :size="28" style="background-color: #52c41a">
+            <a-avatar :size="28" :style="{ backgroundColor: userStore.isVip ? '#fa8c16' : '#52c41a' }">
               {{ userStore.displayName.charAt(0) }}
             </a-avatar>
             <span class="user-name">{{ userStore.displayName }}</span>
+            <a-tag v-if="userStore.isVip" color="gold" class="vip-tag">VIP</a-tag>
             <DownOutlined />
           </span>
           <template #overlay>
             <a-menu>
               <a-menu-item key="passage" @click="router.push('/passage')">我的创作</a-menu-item>
+              <a-menu-item key="vip" @click="router.push('/vip')">会员中心</a-menu-item>
               <a-menu-item key="logout" @click="handleLogout">退出登录</a-menu-item>
             </a-menu>
           </template>
@@ -185,5 +192,12 @@
   .user-name {
     font-size: 14px;
     color: rgba(0, 0, 0, 0.88);
+  }
+
+  .vip-tag {
+    margin: 0;
+    font-size: 11px;
+    line-height: 18px;
+    padding: 0 6px;
   }
 </style>

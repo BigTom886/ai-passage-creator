@@ -4,7 +4,7 @@
   import dayjs from 'dayjs'
   import { createUser, deleteUser, listUserVoByPage, updateUser } from '@/service/user'
   import { useUserStore } from '@/stores/user'
-  import { USER_ROLE_ADMIN, USER_ROLE_USER } from '@/constants/user'
+  import { USER_ROLE_ADMIN, USER_ROLE_USER, USER_ROLE_VIP } from '@/constants/user'
   import type { UserId, UserItem } from '@/types/user'
 
   const userStore = useUserStore()
@@ -44,6 +44,7 @@
 
   const roleOptions = [
     { label: '管理员', value: USER_ROLE_ADMIN },
+    { label: '永久会员', value: USER_ROLE_VIP },
     { label: '普通用户', value: USER_ROLE_USER },
   ]
 
@@ -264,7 +265,24 @@
 
   /** 角色标签文案 */
   function roleLabel(role?: string) {
-    return role === USER_ROLE_ADMIN ? '管理员' : '普通用户'
+    if (role === USER_ROLE_ADMIN) {
+      return '管理员'
+    }
+    if (role === USER_ROLE_VIP) {
+      return '永久会员'
+    }
+    return '普通用户'
+  }
+
+  /** 角色标签颜色：管理员红色、会员金色、普通用户蓝色 */
+  function roleColor(role?: string) {
+    if (role === USER_ROLE_ADMIN) {
+      return '#cf1322'
+    }
+    if (role === USER_ROLE_VIP) {
+      return '#fa8c16'
+    }
+    return '#1677ff'
   }
 
   onMounted(fetchUsers)
@@ -362,7 +380,7 @@
         </template>
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'userRole'">
-            <span :style="{ color: record.userRole === 'admin' ? '#cf1322' : '#1677ff', fontWeight: 500 }">
+            <span :style="{ color: roleColor(record.userRole), fontWeight: 500 }">
               {{ roleLabel(record.userRole) }}
             </span>
           </template>

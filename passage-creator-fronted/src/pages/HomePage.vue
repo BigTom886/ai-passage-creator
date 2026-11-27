@@ -46,6 +46,14 @@
       router.push({ path: '/user/login', query: { redirect: '/passage/edit' } })
     }
   }
+
+  function goVip() {
+    if (userStore.isLogin) {
+      router.push('/vip')
+    } else {
+      router.push({ path: '/user/login', query: { redirect: '/vip' } })
+    }
+  }
 </script>
 
 <template>
@@ -63,6 +71,28 @@
       <div class="hero-health">
         <a-tag :color="healthError ? 'red' : 'green'">后端状态：{{ health }}</a-tag>
         <span class="hint">该状态来自 openapi2ts 自动生成的接口调用</span>
+      </div>
+    </a-card>
+
+    <!-- 会员推广入口 -->
+    <a-card class="vip-banner" :bordered="false">
+      <div class="vip-banner-main">
+        <div class="vip-banner-info">
+          <h2 class="vip-banner-title">👑 升级永久会员</h2>
+          <p class="vip-banner-desc">
+            一次付费，永久解锁无限 AI 创作、全部配图方式与一键导出。
+          </p>
+        </div>
+        <div class="vip-banner-action">
+          <div class="vip-price">
+            <span class="vip-price-symbol">$</span>
+            <span class="vip-price-value">199</span>
+            <span class="vip-price-unit">/ 永久</span>
+          </div>
+          <a-button type="primary" size="large" @click="goVip">
+            {{ userStore.isVip ? '进入会员中心' : '立即开通' }}
+          </a-button>
+        </div>
       </div>
     </a-card>
 
@@ -112,6 +142,59 @@
 
   .hint {
     margin-left: 8px;
+  }
+
+  .vip-banner {
+    background: linear-gradient(135deg, #fff7e6 0%, #fff1f0 55%, #f6ffed 100%);
+    margin-bottom: 24px;
+  }
+
+  .vip-banner-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .vip-banner-title {
+    margin: 0 0 6px;
+    font-size: 20px;
+    color: rgba(0, 0, 0, 0.88);
+  }
+
+  .vip-banner-desc {
+    margin: 0;
+    color: rgba(0, 0, 0, 0.55);
+  }
+
+  .vip-banner-action {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .vip-price {
+    display: flex;
+    align-items: baseline;
+    color: #fa8c16;
+  }
+
+  .vip-price-symbol {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .vip-price-value {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .vip-price-unit {
+    margin-left: 4px;
+    font-size: 12px;
+    color: rgba(0, 0, 0, 0.45);
   }
 
   .features {
