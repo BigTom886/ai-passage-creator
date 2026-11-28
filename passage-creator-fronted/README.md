@@ -54,7 +54,6 @@ src/
 
 ## 后端接口
 
-前端调用的接口契约见 [docs/API.md](docs/API.md)。目前后端仅实现了 `/health/`，
-`user` 与 `passage` 模块需要后端补齐后才能真正联调；在此之前页面会正常渲染并给出错误提示。
+后端接口已实现，统一前缀 `/api`。完整的接口列表、数据库初始化与启动方式见仓库根目录的 [README](../README.md)。
 
-后端接口实现后，执行 `npm run openapi2ts` 可把接口同步进 `src/api/`。
+如需重新生成 TypeScript 接口代码，先启动后端，再执行 `npm run openapi2ts`（从 `http://localhost:8567/api/v3/api-docs` 拉取）。
